@@ -229,6 +229,24 @@ Depreciation and amortization are not assumed to include impairments, natural-re
 
 ## 4. Net income, earnings per share and share-based compensation
 
+A parent earnings contribution may be established from a native stockholders'
+equity roll-forward when its retained-earnings allocation closes to the parent
+column and the same parent equity independently reconciles the balance sheet.
+The contribution must match the exact consolidated income period and entity.
+This is positive claimant evidence; a missing NCI observation alone is insufficient.
+
+The compatibility disclosure `core_depreciation_depletion_and_amortization`
+retains the issuer's disclosed D&A/DD&A expense scope. A supported ordinary-D&A
+population may supply this compatibility view with `Unknown` coverage and an
+explicit D&A-only qualification; that does not establish a zero depletion amount.
+A directly reported DD&A expense remains separate from cash-flow addbacks that
+also contain exploration write-offs, impairments or other adjustments.
+
+The independently calculated `operating_ebitda_proxy` may use a supported broader
+company-wide depreciation/tooling-amortization addback. Its sources and coverage
+remain explicit. This proxy does not authorize the addback for plain D&A, strict
+operating EBITDA or standardized EBITDA.
+
 | Metric | Calculation or reported basis | How to interpret it |
 |---|---|---|
 | **Consolidated net income** (`net_income_consolidated`) | Profit or loss for the consolidated group after taxes, including amounts attributable to noncontrolling interests where applicable. | A group-wide profit measure. |
@@ -280,6 +298,15 @@ For diluted numerator selection, the calculator prefers the directly reported nu
 The JSON source model retains context IDs, dimensions and security mappings. EPS components require a validated common security and earnings-allocation basis.
 
 ## 5. Share counts and book value per share
+
+Ordinary shares and depositary receipts remain different securities. When no
+registered ticker mapping overrides the compatibility convention, EPS and weighted
+averages may use a unique, directly reported ADS representation only after the
+filing's explicit ordinary-shares-per-ADS ratio reconciles the corresponding
+same-period ordinary observations at disclosed precision. Reported ADS EPS is
+retained rather than multiplying rounded ordinary EPS. Period-end legal shares
+retain their ordinary-share population. A dated capital disclosure explicitly
+excluding treasury shares must not suffer a second treasury deduction.
 
 ### Period-end shares and average shares are different
 
@@ -365,6 +392,21 @@ populations are assessed independently. These rules qualify the inputs to book
 value, leverage and ROE; they do not change their formulas or ROE annualization.
 
 ## 6. Debt, leases and leverage
+
+A closed consolidated liability presentation may establish a financing total
+across organizational columns. Combined debt and leases, lease-exclusive reported
+borrowings, and contractual maturity partitions remain separate views. A supported
+combined total survives when its composition or maturity cannot be allocated.
+Lease deductions require the same native entity, organizational population, date
+and currency. A native debt-security note can establish a borrowing-only component
+through a closed carrying-value block, including its disclosed issuance-cost and
+hedging adjustments. Raw balances remain unchanged in provenance.
+
+Contractual current/noncurrent views require matching native-context balances
+explicitly payable within/after one year. Reported balance-sheet classification
+alone does not supply that maturity proof. Issuer finance-debt/hedge/cash net-debt
+bridges retain their own definition and source sign; they do not replace the
+standardized lease-inclusive leverage measure.
 
 The leverage measures use **interest-bearing financing debt on a carrying-value basis**, with separate lease treatment for US GAAP and IFRS. A debt aggregate is not added to the same borrowing components again.
 
@@ -552,6 +594,27 @@ For these leverage ratios, **consolidated total equity includes noncontrolling i
 
 ## 7. Assets, liabilities and liquidity
 
+`core_current_receivables_net` exposes the separately identified current net
+monetary receivables in a reconciled consolidated current-asset presentation,
+including compatible receivable components in closed supporting note partitions.
+Trade, grant and customer-financing receivables retain their individual scopes.
+An overlapping subtotal is not added to its components. A current financing
+component alone does not establish the aggregate. Mixed unallocated other assets
+do not establish either additional receivables or their absence; coverage remains
+`Unknown` where the complete economic population is not established.
+
+`core_quick_ratio` divides supported cash and equivalents, eligible current
+liquidity investments and eligible current net receivables by current liabilities.
+Restricted investments, noncurrent assets, prepayments and contract assets are
+not quick-asset operands. When no eligible investment operand is resolved, the
+supported disclosed-asset calculation is an `Estimated`, coverage-`Unknown`
+result with an explicit warning. It is not a claim that investments are zero or
+that the complete quick-asset numerator has been established. Independently
+supported receivable components remain available when a ratio is unavailable.
+
+The internal `MetricDefinitionPolicy` records these incremental contracts;
+contract membership never bypasses source, period, entity or population checks.
+
 | Metric | Calculation or reported basis | How to interpret it |
 |---|---|---|
 | **Total assets** (`core_total_assets`) | Complete consolidated asset total at the reporting date. | Not a segment or one asset class. |
@@ -599,6 +662,22 @@ Share buybacks can reduce positive common equity and raise standardized ROE with
 **Quarterly example:** Net income of 25 for a 91-day quarter and average assets of 1,000 give an annualized ROA of `100 × (25 / 1,000) × (365 / 91)` = **about 10.03%**.
 
 ## 9. Cash flow measures
+
+An explicitly identified unadjusted GAAP CFO starting operand in a company-wide
+adjusted-FCF reconciliation retains its GAAP meaning. The adjusted endpoint and
+individual adjustments do not become GAAP CFO. The operand requires its own
+quarter/date binding, local unit/scale evidence and company scope. Explicitly
+matched current/prior quarter headers may authenticate an oldest-to-newest table
+for this source role; visual direction alone does not change the accounting period.
+
+A consolidated native cash-capital-spending total can be corroborated by a
+nonoverlapping physical segment/reconciliation partition. When the disclosed
+long-lived-asset cash-spending basis is supported but the tangible/intangible
+split is not, it may supply `capital_expenditures` and operating-asset FCF with
+that disclosed basis and coverage retained. It does not populate tangible-only
+CapEx/FCF or assert that an explicitly combined tangible/intangible measure was
+disclosed. Acquisitions, financial investments and noncash additions remain
+outside the qualifying operating-asset population.
 
 | Metric | Calculation or reported basis | How to interpret it |
 |---|---|---|
@@ -673,6 +752,20 @@ Each metric retains its own formula, components and semantic identity.
 
 ## 10. Industry-specific metrics
 
+Hotel metrics in columns are bound to the explicitly identified comparable
+system-wide population row and its actual quarter columns. Region rows, growth
+columns, and nine-month figures cannot substitute. Source exclusions (including
+all-inclusive properties) remain part of comparability. The upstream-production
+Mboe/day spelling is expanded once to boe/day; established explicit kboe/day
+outputs retain their disclosed unit. Both retain the operational population,
+including equity-accounted operations where stated.
+
+A backlog recognition percentage can populate the RPO timing metric only when
+the filing explicitly defines that backlog as enforceable customer performance
+obligations and the dated balance agrees with the native RPO observation.
+The percentage and complementary timing band must reconcile; terminology alone
+does not establish equivalence. Approximate percentages retain that qualification.
+
 Some measures are meaningful only for particular businesses, and their published names or denominators may be industry-specific.
 
 | Metric | Calculation or reported basis | Typical use |
@@ -697,6 +790,19 @@ This reference groups the primary metrics described above by financial purpose.
 | Industry-specific | Inventory turnover; expense ratio |
 
 ## 12. Filing evidence and reconciliation boundaries
+
+The outputs retains explicitly contracted `kpi_netincome` (consolidated income,
+including NCI) and `kpi_depreciationdepletionamortization` (the resolved disclosure
+D&A/DD&A basis). Their values, sources, calculation method, qualifications and
+coverage are projected together. Default presentation may suppress duplicate keys.
+Conflicted or unavailable canonical evidence cannot be revived by a weaker alias.
+
+Borrowings and standardized debt are conditional equivalents, rather than one
+unconditional semantic owner. Equivalence needs a complete, matching financing
+population; borrowing-only evidence cannot manufacture an absent debt total.
+An operating EBITDA proxy owns its broader definition separately from strict
+EBITDA even when their numeric values happen to agree.
+
 
 The parser preserves separate observations when a native fact or rendered cell appears in several statements or notes. A physical occurrence is identified by its document, table, row and selected column. Equal table numbers in different documents do not establish one table; equal values or a shared context do not establish that different debt instruments are duplicates. Conversely, repeated renderings of a selected source must not be counted again in debt diagnostics or gross/net reconciliations.
 

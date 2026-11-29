@@ -12,8 +12,10 @@
     const url = item => '/instrument/' + [item.countryCode, item.exchange, item.symbol].map(encodeURIComponent).join('/');
 
     // Accessible, debounced autocomplete. Sequence IDs discard every stale response, including during debounce.
-    const input = byId('instrument-query'), results = byId('instrument-results'), status = byId('instrument-search-status');
-    if (input && results) {
+    for (const input of document.querySelectorAll('.instrument-search input[role=combobox]')) {
+        const results = byId(input.getAttribute('aria-controls')), status = byId(input.getAttribute('aria-describedby'));
+        if (!results || !status) continue;
+        const optionId = i => (input.id === 'instrument-query' ? 'instrument-option-' : input.id + '-option-') + i;
         let timer, controller, sequence = 0, items = [], active = -1;
         const close = () => { results.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); active = -1; };
         const open = () => { results.hidden = false; input.setAttribute('aria-expanded', 'true'); };
@@ -22,7 +24,7 @@
         const setActive = i => {
             active = i;
             [...results.querySelectorAll('[role="option"]')].forEach((el, n) => el.setAttribute('aria-selected', String(n === i)));
-            const el = byId('instrument-option-' + i);
+            const el = byId(optionId(i));
             if (el) { input.setAttribute('aria-activedescendant', el.id); el.scrollIntoView({block: 'nearest'}); }
         };
         input.addEventListener('input', () => {
@@ -40,7 +42,7 @@
                     items = data; results.replaceChildren();
                     if (!items.length) { message('No instruments found. Try a name or ticker.'); return; }
                     items.forEach((item, i) => {
-                        const row = document.createElement('li'); row.id = 'instrument-option-' + i;
+                        const row = document.createElement('li'); row.id = optionId(i);
                         row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false');
                         const copy = text('span', '', 'instrument-result-text');
                         copy.append(text('strong', item.name), text('small', `${item.symbol} · ${item.exchange} · ${item.type}`));
@@ -108,11 +110,11 @@
         const container = text('div', '', 'tradingview-widget-container'); container.style.height = '100%'; container.style.width = '100%';
         const widget = text('div', '', 'tradingview-widget-container__widget'); widget.style.height = '100%'; widget.style.width = '100%';
         const script = document.createElement('script'); script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'; script.async = true;
-        script.textContent = JSON.stringify({autosize:true, symbol, interval:compact ? '60' : 'D', ...(compact ? {range:'1D', hide_legend:true, hide_volume:true} : {}), timezone:'Etc/UTC', theme:document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', style:'1', locale:'en', allow_symbol_change:false, hide_top_toolbar:compact, hide_side_toolbar:true, calendar:false, support_host:'https://www.tradingview.com'});
+        script.textContent = JSON.stringify({autosize:true, symbol, interval:compact ? '60' : 'D', ...(compact ? {range:'1D', hide_legend:true, hide_volume:true} : {}), timezone:'Etc/UTC', theme:host.id === 'overview-chart' || document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', style:'1', locale:'en', allow_symbol_change:false, hide_top_toolbar:compact, hide_side_toolbar:true, calendar:false, support_host:'https://www.tradingview.com'});
         script.onerror = () => { widget.replaceChildren(text('p', 'The chart could not load. Please try again later.', 'chart-fallback')); };
         container.append(widget, script); host.append(container);
     }
-    new MutationObserver(() => { for (const [host, config] of charts) renderChart(host, config.symbol, config.compact); }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+    new MutationObserver(() => { for (const [host, config] of charts) { if (host.id !== 'overview-chart') renderChart(host, config.symbol, config.compact); } }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
     const instrumentChart = byId('instrument-chart');
     if (instrumentChart) renderChart(instrumentChart, instrumentChart.dataset.symbol);
     const modeToggle = byId('chartModeToggle'), expandToggle = byId('marketExpandToggle');

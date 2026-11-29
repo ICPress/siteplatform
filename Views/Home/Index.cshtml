@@ -1,8 +1,8 @@
-﻿@model HomePageModel
+@model HomePageModel
 @using siteplatform.Util
 @inject Microsoft.Extensions.Options.IOptions<ServerSettings> ServerSettingsOptions
 @{
-    ViewData["Title"] = "Latest Articles";
+    ViewData["Title"] = "Company research and technical analysis";
     var cfg       = ServerSettingsOptions.Value;
     var smallCDN  = cfg.CDNRequestSmallPath;
     var bigCDN    = cfg.CDNRequestLargePath;
@@ -14,8 +14,6 @@
         ? LinkUtil.GetMiniatureUrl(hero.StylingInfo?.TitleBackgroundImage, bigCDN, smallCDN)
         : null;
     var rest      = stories.Skip(1).ToList();
-    var featured  = rest.Take(4).ToList();
-    var latest    = rest.Skip(4).ToList();
 }
 
 @section Styles {
@@ -47,310 +45,143 @@
     </div>
 }
 
-<section class="articles-section">
-    <div class="container articles-container">
-        <div class="articles-main">
-
-            @* ── Hero card ── *@
-            @if (hero != null)
-            {
-                var heroTitle = (!string.IsNullOrEmpty(hero.StoryTitle)) ? hero.StoryTitle : hero.EmptyTitle;
-                var heroCategory = hero.Category;
-                DateTime? heroTs = null;
-                if (!string.IsNullOrEmpty(hero.Timestamp))
-                    heroTs = DateTime.Parse(hero.Timestamp, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal).ToUniversalTime();
-
-                <section class="hero-section">
-                    <article class="article-card hero-card @(heroImage != null ? "has-image" : "no-image")" onclick="location.href='/s/@hero.SlugTitle'">
-                        @if (heroImage != null)
-                        {
-                            <a href="/s/@hero.SlugTitle" class="article-image-link">
-                                <img src="@heroImage"
-                                     alt="@heroTitle"
-                                     loading="eager"
-                                     decoding="async">
-                            </a>
-                        }
-                        <div class="article-content">
-                            @if (heroCategory != null)
-                            {
-                                <a href="/q/@heroCategory" class="article-category">@heroCategory</a>
-                            }
-                            <h2 class="article-title">
-                                <a href="/s/@hero.SlugTitle" class="article-title-link">@heroTitle</a>
-                            </h2>
-                            @if (!string.IsNullOrEmpty(hero.ContentText))
-                            {
-                                <a href="/s/@hero.SlugTitle" class="article-excerpt-link">
-                                    <p class="article-excerpt">@(hero.ContentText.Length > 200 ? hero.ContentText.Substring(0, 200) + "…" : hero.ContentText)</p>
-                                </a>
-                            }
-                            <div class="article-meta">
-                                <a href="/u/@Uri.EscapeDataString(hero.AuthorName)" class="article-author-link">
-                                    @if (!string.IsNullOrEmpty(hero.AuthorBadge))
-                                    {
-                                        var heroIconUrl = LinkUtil.GetDefaultImageLinkFromImageInfoMetadata(hero.AuthorBadge, bigCDN, smallCDN);
-                                        <div class="article-author-badge" style="background-image:url('@heroIconUrl');"></div>
-                                    }
-                                    else
-                                    {
-                                        <div class="article-author-avatar"><i class="fas fa-user"></i></div>
-                                    }
-                                </a>
-                                <a href="/u/@Uri.EscapeDataString(hero.AuthorName)" class="article-author-name-link">@(string.IsNullOrWhiteSpace(hero.AuthorFullName) ? hero.AuthorName : hero.AuthorFullName)</a>
-                                @if (heroTs.HasValue)
-                                {
-                                    <span class="article-date"><i class="fas fa-clock"></i> @DateUtil.GetTimeAgoString(heroTs.Value)</span>
-                                }
-                                @if (hero.Hearts > 0)
-                                {
-                                    <div class="article-stats">
-                                        <div class="article-likes"><i class="fas fa-heart"></i> @hero.Hearts</div>
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                    </article>
-                </section>
-            }
-
-            @* ── Featured 2×2 grid ── *@
-            @if (featured.Any())
-            {
-                <section class="section">
-                    <h2 class="section-title">Featured</h2>
-                    <div class="article-grid">
-                        @foreach (var article in featured)
-                        {
-                            var title    = (!string.IsNullOrEmpty(article.StoryTitle)) ? article.StoryTitle : article.EmptyTitle;
-                            var imgUrl   = LinkUtil.GetMiniatureUrl(article.StylingInfo?.TitleBackgroundImage, bigCDN, smallCDN);
-                            var category = article.Category;
-                            DateTime? ts = null;
-                            if (!string.IsNullOrEmpty(article.Timestamp))
-                                ts = DateTime.Parse(article.Timestamp, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal).ToUniversalTime();
-
-                            <article class="article-card @(imgUrl != null ? "has-image" : "no-image")" onclick="location.href='/s/@article.SlugTitle'">
-                                @if (imgUrl != null)
-                                {
-                                    <a href="/s/@article.SlugTitle" class="article-image-link">
-                                        <img src="@imgUrl" alt="@title" loading="lazy" decoding="async">
-                                    </a>
-                                }
-                                <div class="article-content">
-                                    @if (category != null)
-                                    {
-                                        <a href="/q/@category" class="article-category">@category</a>
-                                    }
-                                    <h3 class="article-title">
-                                        <a href="/s/@article.SlugTitle" class="article-title-link">@title</a>
-                                    </h3>
-                                    <div class="article-meta">
-                                        <a href="/u/@Uri.EscapeDataString(article.AuthorName)" class="article-author-link">
-                                        @if (!string.IsNullOrEmpty(article.AuthorBadge))
-                                            {
-                                                var artIconUrl = LinkUtil.GetDefaultImageLinkFromImageInfoMetadata(article.AuthorBadge, bigCDN, smallCDN);
-                                                <div class="article-author-badge" style="background-image:url('@artIconUrl');"></div>
-                                            }
-                                            else
-                                            {
-                                                <div class="article-author-avatar"><i class="fas fa-user"></i></div>
-                                        }
-                                        </a>
-                                        <a href="/u/@Uri.EscapeDataString(article.AuthorName)" class="article-author-name-link">@(string.IsNullOrWhiteSpace(article.AuthorFullName) ? article.AuthorName : article.AuthorFullName)</a>
-                                        @if (ts.HasValue)
-                                        {
-                                            <span class="article-date"><i class="fas fa-clock"></i> @DateUtil.GetTimeAgoString(ts.Value)</span>
-                                        }
-                                        @if (article.Hearts > 0)
-                                        {
-                                            <div class="article-stats">
-                                                <div class="article-likes"><i class="fas fa-heart"></i> @article.Hearts</div>
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
-                            </article>
-                        }
-                    </div>
-                </section>
-            }
-
-            @* ── Per-category story strips ── *@
-            @if (Model?.CategorySections?.Any() == true)
-            {
-                foreach (var section in Model.CategorySections)
+<main id="main" class="icp-home">
+<section class="hero hero-sketch wrap" aria-label="ICPress research and market context">
+    <section class="market" aria-label="Market overview"><partial name="_MarketOverview" /></section>
+    <aside class="latest" id="research" aria-labelledby="latestTitle">
+        <div class="latest-head"><h2 id="latestTitle">Latest research</h2><a href="/p/1">All research →</a></div>
+        @if (hero != null)
+        {
+            <a class="latest-lead" href="/s/@hero.SlugTitle">
+                @if (heroImage != null) { <img src="@heroImage" alt="" loading="eager" decoding="async"> }
+                <span class="latest-body"><span class="news-meta">@hero.Category</span><b>@(string.IsNullOrWhiteSpace(hero.StoryTitle) ? hero.EmptyTitle : hero.StoryTitle)</b></span>
+            </a>
+            <ul class="latest-list">
+                @foreach (var article in rest.Take(4))
                 {
-                    <section class="category-strip">
-                        <div class="category-strip-header">
-                            <h2 class="category-strip-title">
-                                <span class="cat-icon">@(section.Category.Length > 0 ? section.Category[0].ToString().ToUpper() : "?")</span>
-                                @(section.Category)
-                            </h2>
-                            <a href="/q/@(section.Category)" class="category-strip-more">More @(section.Category) →</a>
-                        </div>
-                        <div class="category-story-grid">
-                            @foreach (var article in section.Stories)
-                            {
-                                var title    = (!string.IsNullOrEmpty(article.StoryTitle)) ? article.StoryTitle : article.EmptyTitle;
-                                var imgUrl   = LinkUtil.GetMiniatureUrl(article.StylingInfo?.TitleBackgroundImage, bigCDN, smallCDN);
-                                var category = article.Category;
-                                <article class="article-card @(imgUrl != null ? "" : "no-image")" onclick="location.href='/s/@article.SlugTitle'">
-                                    @if (imgUrl != null)
-                                    {
-                                        <a href="/s/@article.SlugTitle" class="article-image-link">
-                                            <img src="@imgUrl" alt="@title" loading="lazy" decoding="async">
-                                        </a>
-                                    }
-                                    <div class="article-content">
-                                        @if (category != null)
-                                        {
-                                            <a href="/q/@category" class="article-category">@category</a>
-                                        }
-                                        <h3 class="article-title">
-                                            <a href="/s/@article.SlugTitle" class="article-title-link">@title</a>
-                                        </h3>
-                                        <div class="article-meta">
-                                            <a href="/u/@Uri.EscapeDataString(article.AuthorName)" class="article-author-link">
-                                                @if (!string.IsNullOrEmpty(article.AuthorBadge))
-                                                {
-                                                    var catIconUrl = LinkUtil.GetDefaultImageLinkFromImageInfoMetadata(article.AuthorBadge, bigCDN, smallCDN);
-                                                    <div class="article-author-badge" style="background-image:url('@catIconUrl');"></div>
-                                                }
-                                                else
-                                                {
-                                                    <div class="article-author-avatar"><i class="fas fa-user"></i></div>
-                                                }
-                                            </a>
-                                            <a href="/u/@Uri.EscapeDataString(article.AuthorName)" class="article-author-name-link">@(string.IsNullOrWhiteSpace(article.AuthorFullName) ? article.AuthorName : article.AuthorFullName)</a>
-                                            @if (article.Hearts > 0)
-                                            {
-                                                <div class="article-stats">
-                                                    <div class="article-likes"><i class="fas fa-heart"></i> @article.Hearts</div>
-                                                </div>
-                                            }
-                                        </div>
-                                    </div>
-                                </article>
-                            }
-                        </div>
-                    </section>
+                    var image = LinkUtil.GetMiniatureUrl(article.StylingInfo?.TitleBackgroundImage, bigCDN, smallCDN);
+                    <li><a href="/s/@article.SlugTitle">
+                        @if (image != null) { <img src="@image" alt="" loading="lazy" decoding="async"> }
+                        <span><span class="news-meta">@article.Category</span><b>@(string.IsNullOrWhiteSpace(article.StoryTitle) ? article.EmptyTitle : article.StoryTitle)</b></span>
+                    </a></li>
                 }
-            }
-
-            @* ── Latest stories list ── *@
-            @if (latest.Any())
-            {
-                <section class="section">
-                    <h2 class="section-title">Latest Articles</h2>
-                    <div class="article-list">
-                        @foreach (var article in latest)
-                        {
-                            var title    = (!string.IsNullOrEmpty(article.StoryTitle)) ? article.StoryTitle : article.EmptyTitle;
-                            var imgUrl   = LinkUtil.GetMiniatureUrl(article.StylingInfo?.TitleBackgroundImage, bigCDN, smallCDN);
-                            var category = article.Category;
-                            DateTime? ts = null;
-                            if (!string.IsNullOrEmpty(article.Timestamp))
-                                ts = DateTime.Parse(article.Timestamp, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal).ToUniversalTime();
-
-                            <article class="article-card @(imgUrl != null ? "has-image" : "no-image")" onclick="location.href='/s/@article.SlugTitle'">
-                                @if (imgUrl != null)
-                                {
-                                    <a href="/s/@article.SlugTitle" class="article-image-link">
-                                        <img src="@imgUrl" alt="@title" loading="lazy" decoding="async">
-                                    </a>
-                                }
-                                <div class="article-content">
-                                    @if (category != null)
-                                    {
-                                        <a href="/q/@category" class="article-category">@category</a>
-                                    }
-                                    <h3 class="article-title">
-                                        <a href="/s/@article.SlugTitle" class="article-title-link">@title</a>
-                                    </h3>
-                                    @if (!string.IsNullOrEmpty(article.ContentText))
-                                    {
-                                        <a href="/s/@article.SlugTitle" class="article-excerpt-link">
-                                            <p class="article-excerpt">@(article.ContentText.Length > 160 ? article.ContentText.Substring(0, 160) + "…" : article.ContentText)</p>
-                                        </a>
-                                    }
-                                    <div class="article-meta">
-                                        <a href="/u/@Uri.EscapeDataString(article.AuthorName)" class="article-author-link">
-                                            @if (!string.IsNullOrEmpty(article.AuthorBadge))
-                                            {
-                                                var latIconUrl = LinkUtil.GetDefaultImageLinkFromImageInfoMetadata(article.AuthorBadge, bigCDN, smallCDN);
-                                                <div class="article-author-badge" style="background-image:url('@latIconUrl');"></div>
-                                            }
-                                            else
-                                            {
-                                                <div class="article-author-avatar"><i class="fas fa-user"></i></div>
-                                            }
-                                        </a>
-                                        <a href="/u/@Uri.EscapeDataString(article.AuthorName)" class="article-author-name-link">@(string.IsNullOrWhiteSpace(article.AuthorFullName) ? article.AuthorName : article.AuthorFullName)</a>
-                                        @if (ts.HasValue)
-                                        {
-                                            <span class="article-date"><i class="fas fa-clock"></i> @DateUtil.GetTimeAgoString(ts.Value)</span>
-                                        }
-                                        @if (article.Hearts > 0)
-                                        {
-                                            <div class="article-stats">
-                                                <div class="article-likes"><i class="fas fa-heart"></i> @article.Hearts</div>
-                                            </div>
-                                        }
-                                    </div>
-                                </div>
-                            </article>
-                        }
-                    </div>
-                </section>
-            }
-
-            @if (!stories.Any() && !(Model?.CategorySections?.Any() == true))
-            {
-                <div style="text-align:center; padding: 60px 0; color: var(--text-secondary);">
-                    <i class="fas fa-newspaper" style="font-size:3rem; margin-bottom:20px; color:var(--accent-color); display:block;"></i>
-                    <p>No articles available right now. Check back soon!</p>
-                </div>
-            }
-
+            </ul>
+        }
+        else { <p>Research is temporarily unavailable. <a href="/p/1">Browse articles</a>.</p> }
+    </aside>
+    <div class="hero-copy">
+        <h1>Compare a company with its <em>real peers</em></h1>
+        <p class="lead">See comparable companies, ratios from SEC filings and mapped technical chart structures. One period, one currency, no spreadsheets.</p>
+        <div class="instrument-search hero-instrument-search" role="search">
+            <label for="hero-instrument-query" class="sr-only">Search companies and instruments</label>
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input id="hero-instrument-query" type="search" placeholder="Ticker, e.g. MSFT" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hero-instrument-results" aria-describedby="hero-instrument-search-status">
+            <ul id="hero-instrument-results" class="instrument-results" role="listbox" hidden></ul>
+            <span id="hero-instrument-search-status" class="sr-only" role="status" aria-live="polite"></span>
         </div>
-
-        @* ── Sidebar ── *@
-        <aside class="articles-sidebar market-sidebar">
-            <partial name="_MarketOverview" />
-
-            @* Trending Categories — uses .topic chip style from deepseek *@
-            @if (Model?.TrendingCategories?.Any() == true)
-            {
-                <div class="sidebar-widget">
-                    <h3 class="widget-title">Trending Categories</h3>
-                    <div class="categories-sidebar-list">
-                        @foreach (var cat in Model.TrendingCategories)
-                        {
-                            var chgClass = cat.PercentageChange >= 0 ? "up" : "down";
-                            var chgIcon  = cat.PercentageChange >= 0 ? "▲" : "▼";
-                            <a href="/q/@cat.Tag" class="cat-topic">
-                                @cat.Tag
-                                <span class="cat-change @chgClass">@chgIcon @(Math.Abs(cat.PercentageChange).ToString("0"))%</span>
-                            </a>
-                        }
-                    </div>
-                </div>
-            }
-
-            @* Trending Tags — uses .tag pill style from deepseek *@
-            @if (Model?.TrendingTags?.Any() == true)
-            {
-                <div class="sidebar-widget">
-                    <h3 class="widget-title">Trending Tags</h3>
-                    <div class="tag-cloud">
-                        @foreach (var tag in Model.TrendingTags)
-                        {
-                            <a href="/q/@tag.Tag" class="tag" title="@tag.Usage articles this week">#@tag.Tag</a>
-                        }
-                    </div>
-                </div>
-            }
-
-        </aside>
+        <div class="hero-actions"><a class="btn btn-brand" href="/market/us">Explore US companies</a><a class="btn btn-ghost" href="/scanner/price_patterns">Technical pattern scanner →</a></div>
+        <div class="hero-links"><a href="/p/1">Browse research →</a></div>
     </div>
 </section>
+<section class="band" id="why">
+<div class="wrap">
+<div class="sec-head">
+<h2>Why ICPress is different</h2>
+<p>Screeners give you numbers. We give you a fair comparison.</p>
+</div>
+<div class="pillars">
+<article class="pillar">
+<div aria-hidden="true" class="pillar-art"><span class="mk c big"></span><span class="mk p1 big"></span><span class="mk p2 big"></span></div>
+<h3>Real peers, with the reason shown</h3>
+<p>We pick up to 3 companies with a similar business and markets, and we show why each one is comparable.</p>
+</article>
+<article class="pillar">
+<div aria-hidden="true" class="pillar-art formula"><span>FCF</span><i>÷</i><span>Revenue</span></div>
+<h3>One method for every company</h3>
+<p>Same formulas, same period, same currency. We compare ratios, not absolute totals, so scale doesn’t distort the picture.</p>
+</article>
+<article class="pillar">
+<div aria-hidden="true" class="pillar-art filings"><span>10-K</span><span>10-Q</span><span>20-F</span><span>6-K</span><span>F-1</span><span>S-1</span><span class="on">EDGAR ↗</span></div>
+<h3>Straight from the filings</h3>
+<p>Our own parser reads 10-K, 10-Q, 20-F, 6-K, F-1 and S-1 filings. The methodology is public, so you can check how every number is built.</p>
+</article>
+</div>
+</div>
+</section>
+<section class="band" id="how">
+<div class="wrap">
+<div class="sec-head"><h2>Three steps, no spreadsheets</h2></div>
+<ol class="steps">
+<li><span class="step-n">1</span><h3>Enter a ticker</h3><p>Any US large or mid cap we cover.</p></li>
+<li><span class="step-n">2</span><h3>Get its peer group</h3><p>Up to 3 comparable companies, each with the reason it’s included.</p></li>
+<li><span class="step-n">3</span><h3>Compare side by side</h3><p>Normalized ratios for one period. Adjust the model value assumptions and see what changes.</p></li>
+</ol>
+</div>
+</section>
+<section class="band" id="preview">
+    <div class="wrap preview">
+        <div class="preview-copy"><h2>Financial and technical research in one place</h2><p>Open a company dashboard to review its filings, valuation assumptions and technical chart structures. Browse active patterns across instruments.</p><a class="btn btn-dark" href="/market/us">Explore company dashboards</a></div>
+        <div class="preview-cards">
+            <article class="card research-tool-card"><span class="eyebrow">Company research</span><h3>Financial metrics and market context</h3><p>Review financial health, technical levels and available research-pack information.</p><a href="/market/us">Browse US companies →</a></article>
+            <article class="card research-tool-card"><span class="eyebrow">XWaves</span><h3>Technical pattern scanner</h3><p>Find instruments by active price patterns and available technical analysis.</p><a href="/scanner/price_patterns">Open scanner →</a></article>
+        </div>
+    </div>
+</section>
+@if (User.Identity?.IsAuthenticated != true)
+{
+<section class="band band-offer" id="pros">
+<div class="wrap">
+<div class="sec-head">
+<h2>Built for analysts, readable for everyone</h2>
+<p>Two ways to use ICPress. Same numbers and peers in both.</p>
+</div>
+<div class="offers">
+<article class="offer offer-pro">
+<div class="offer-top"><span class="offer-tag">ICPress Pro</span><span class="offer-for">For analysts and investors</span></div>
+<div class="offer-pro-heading"><h3>Skip the spreadsheets</h3><img src="/assets/images/xwaves-wordmark.png" alt="XWaves" width="128" height="26"></div>
+<p>Comparable ratios from primary filings, with peer selection you can see and a public methodology. Model value with editable assumptions: a calculation, not a price target.</p>
+<ul class="offer-list">
+<li>Peer group and why each peer is in it</li>
+<li>Same formulas, period and currency for every company</li>
+<li>Formula and SEC filing behind every number</li>
+<li>Model value with assumptions you control</li>
+<li>Technical Chart Structures Mapped With XWaves</li>
+<li>Technical Chart Pattern Scanner with XWaves</li>
+</ul>
+<div class="offer-actions">
+<a class="btn offer-btn" href="/Account/signin?returnUrl=%2F">Create account / Sign in</a>
+<a class="offer-link" href="/methodology">Read the methodology →</a>
+</div>
+</article>
+<article class="offer offer-learn">
+<div class="offer-top"><span class="offer-tag">Learn</span><span class="soon">Coming soon</span></div>
+<h3>Learn on real companies</h3>
+<p>Choose how much is explained: “Explain everything”, “Brief” or “Numbers only”. The numbers and peers stay the same in every mode; only the explanation changes.</p>
+<div aria-hidden="true" class="modes"><span>Explain everything</span><span class="on">Brief</span><span>Numbers only</span></div>
+<ul class="offer-list offer-list-soon">
+<li>Plain-language takeaway on every comparison</li>
+<li>Every metric explained where you meet it</li>
+<li>Practice on real companies and their peers</li>
+</ul>
+
+</article>
+</div>
+</div>
+</section>
+}
+<section class="band" id="trust">
+<div class="wrap trust-box">
+<div>
+<h2><a href="/methodology">How the numbers are made</a></h2>
+<p>Everything we compute can be traced back to a filing and a formula.</p>
+</div>
+<ul class="trust-list">
+<li><b>Source:</b> <span>our own parser for SEC 10-K, 10-Q, 20-F, 6-K, F-1 and S-1 filings.</span></li>
+<li><b>Normalization:</b> <span>same formulas, one period, one currency; ratios, not totals.</span></li>
+<li><b>Peers:</b> <span>up to 3, chosen by similar business and markets, with the reason shown.</span></li>
+</ul>
+<a class="btn btn-ghost" href="/methodology">Read the methodology →</a>
+</div>
+</section>
+
+</main>

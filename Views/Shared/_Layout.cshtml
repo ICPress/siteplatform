@@ -3,7 +3,7 @@
     ViewData["AndroidIntentUrl"] = User.Identity?.IsAuthenticated == true ? androidIntentUrl : null;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-transition">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,7 +12,8 @@
     <!-- Step 1: apply class before ANY paint — synchronous, no defer/async -->
     <script>
         (function() {
-            var dark = localStorage.getItem('darkMode') === 'true';
+            var dark = true;
+            try { var saved = localStorage.getItem('darkMode'); var theme = localStorage.getItem('icp-theme'); dark = saved !== null ? saved === 'true' : theme !== null ? theme === 'dark' : true; } catch (e) {}
             if (dark) {
                 document.documentElement.classList.add('dark-mode', 'no-transition');
             }
@@ -26,20 +27,23 @@
          is the correct colour. Uses the same values as the CSS custom properties. -->
     <style>
         html[data-theme='dark'] {
-            background-color: #0A0E17;
+            background-color: #0A0E14;
             color-scheme: dark;
         }
         html[data-theme='light'] {
-            background-color: #F5F7FA;
+            background-color: #F5F6F8;
             color-scheme: light;
         }
         /* Fallback for very first visit (no localStorage) */
         html:not([data-theme]) {
-            background-color: #F5F7FA;
+            background-color: #F5F6F8;
         }
     </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/assets/css/style_v1.5.css" asp-append-version="true">
+    <link rel="stylesheet" href="/assets/css/style_v1.6.css" asp-append-version="true">
      <!-- Absolute path for icons so that they can be resolved by external apps -->
     <link rel="apple-touch-icon" href="https://icpress.org/apple-touch-icon_default.png" />
     <link rel="apple-touch-icon" sizes="57x57" href="https://icpress.org/apple-touch-icon-57x57.png" />
@@ -70,19 +74,24 @@
                     <img src="/static/logo.svg" alt="ICPress" class="logo-img">
                 </a>
                 <partial name="_InstrumentSearch" />
-                <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav" hidden="@(User.Identity?.IsAuthenticated == true)">☰</button>
-                <nav class="nav @(User.Identity?.IsAuthenticated == true ? "nav-auth" : "nav-guest")" id="mainNav">
+                <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">☰</button>
+                <nav class="nav @(User.Identity?.IsAuthenticated == true ? "nav-auth" : "nav-guest")" id="mainNav" aria-label="Main navigation">
                     <ul>
+                        <li><a href="/p/1">Research</a></li>
+                        <li><a href="/methodology">Methodology</a></li>
+                        <li><a class="scanner-link" href="/scanner/price_patterns" title="Technical pattern scanner" aria-label="XWaves technical pattern scanner"><img src="/assets/images/xwaves-icon.png" alt=""></a></li>
+                        <li><a href="/market/us">Browse</a></li>
                         <li class="theme-nav">
-                            <button class="dark-mode-toggle" id="darkModeToggle" type="button" aria-label="Switch to dark theme">
-                                <i class="fas fa-moon" aria-hidden="true"></i><span>Dark</span>
-                            </button>
+                            <button class="dark-mode-toggle" id="darkModeToggle" type="button" aria-label="Switch to light theme"><i class="fas fa-sun" aria-hidden="true"></i><span>Light</span></button>
                         </li>
                         <li class="account-nav"><partial name="_AccountMenu" /></li>
                     </ul>
                 </nav>
             </div>
         </div>
+        @* Header market ticker temporarily disabled. Do not display mock prices as live data.
+        <div class="ticker" aria-label="Market snapshot"><div class="container ticker-row"><span>Markets</span><div id="tickerRow"></div><span>Sample · delayed</span></div></div>
+        *@
     </header>
 
     <partial name="_AndroidHandoff" />
@@ -101,6 +110,8 @@
                 <div class="footer-column">
                     <h4 class="footer-heading">Company</h4>
                     <ul class="footer-links">
+                        <li><a href="/p/1">Research</a></li>
+                        <li><a href="/scanner/price_patterns">Technical pattern scanner</a></li>
                         <li><a href="/about">About Us</a></li>
                         <li><a href="/about#join-us">Join Our Team</a></li>
                         <li><a href="/about/guidelines">Editorial Guidelines</a></li>
@@ -110,6 +121,7 @@
                 </div>
             </div>
             <div class="copyright">
+                <p><a href="/assets/xwaves/source-code.zip">XWaves source code</a></p>
                 <p>© @DateTime.Now.Year Individual Contributor Press (ICPress). All rights reserved.</p>
             </div>
         </div>
@@ -121,7 +133,7 @@
         const darkModeToggle = document.getElementById('darkModeToggle');
         const darkModeMenuToggle = document.getElementById('darkModeMenuToggle');
         const darkModeButtons = [darkModeToggle, darkModeMenuToggle].filter(Boolean);
-        let darkMode = localStorage.getItem('darkMode') === 'true';
+        let darkMode = html.dataset.theme === 'dark';
 
         // Remove no-transition after first paint so subsequent interactions animate.
         requestAnimationFrame(function() {
@@ -146,28 +158,13 @@
             requestAnimationFrame(function() {
                 html.classList.toggle('dark-mode', darkMode);
                 html.setAttribute('data-theme', darkMode ? 'dark' : 'light');
-                localStorage.setItem('darkMode', String(darkMode));
+                try { localStorage.setItem('darkMode', String(darkMode)); localStorage.setItem('icp-theme', darkMode ? 'dark' : 'light'); } catch (e) {}
                 syncThemeButtons();
             });
         }
 
         syncThemeButtons();
         darkModeButtons.forEach(function(button) { button.addEventListener('click', toggleTheme); });
-
-        // Scroll-responsive header 
-        const header = document.getElementById('mainHeader');
-        const THRESHOLD_ADD    = 80;  // add .scrolled when scrolling down past here
-        const THRESHOLD_REMOVE = 20;  // remove .scrolled only once well back at top
-
-        window.addEventListener('scroll', function () {
-            const y = window.scrollY;
-            if (y > THRESHOLD_ADD) {
-                header.classList.add('scrolled');
-            } else if (y < THRESHOLD_REMOVE) {
-                header.classList.remove('scrolled');
-            }
-            // Between 20–80px: do nothing — dead zone absorbs the reflow
-        }, { passive: true });
 
         // Mobile menu
         const mobileMenuToggle = document.getElementById('mobileMenuToggle');

@@ -406,8 +406,9 @@
                         }
                     }
                 </div>
-                @if (Model.HasPineScript)
+                @if (Model.HasPineScript && canViewMemberSections)
                 {
+                    <div class="instrument-chart-attribution" id="instrumentChartAttribution" hidden><a href="https://velacharts.dev/" target="_blank" rel="noopener noreferrer">Vela</a></div>
                 }
             </div>
 
@@ -609,8 +610,8 @@
     }
     @if (Model.HasPineScript)
     {
-        <script src="https://cdn.jsdelivr.net/npm/@@luxalgo/vela@0.7.7/dist/vela.global.min.js" defer></script>
-        <script src="https://cdn.jsdelivr.net/npm/@@luxalgo/vela-pinets@0.2.13/dist/vela-pinets.global.min.js" defer></script>
+        <script src="/assets/xwaves/xwaves-chart.global.min.js" asp-append-version="true" defer></script>
+        <script src="/assets/xwaves/xwaves-scripting.global.min.js" asp-append-version="true" defer></script>
     }
     <script src="/assets/js/instrument-dashboard.js" asp-append-version="true" defer></script>
 }

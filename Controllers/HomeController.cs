@@ -16,7 +16,7 @@ public class HomeController : Controller
         _serverSettings = serverSettings.Value;
     }
 
-    [ResponseCache(Duration = 120)]
+    [ResponseCache(Duration = 120, VaryByHeader = "Cookie")]
     public async Task<IActionResult> Index()
     {
         var model = new HomePageModel();

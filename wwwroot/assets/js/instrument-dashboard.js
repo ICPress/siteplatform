@@ -278,7 +278,7 @@
     }
 
     async function fetchBars(range, timeframe='1D') {
-        const url = new URL(barsUrl, window.location.origin);
+        const url = new URL(barsUrl, document.baseURI);
         url.searchParams.set('timeframe', '1D');
         url.searchParams.set('limit', String(Math.min(Math.max((Number(range?.limit) || 360) * (timeframe==='1W'?5:1), 1), 1000)));
         const before = epochToBeforeDate(range?.to);
@@ -370,6 +370,53 @@
         return indicator;
     }
 
+        function instrumentChartTheme() {
+            const isDark = document.documentElement.classList.contains('dark-mode');
+            const fontStack = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+            const colors = isDark
+                ? {
+                    background: '#0E141F',
+                    text: '#8592A6',
+                    grid: '#1E2737',
+                    border: '#1E2737',
+                    up: '#7EE0A8',
+                    down: '#FF8A80',
+                    accent: '#FFC53D'
+                }
+                : {
+                    background: '#FFFFFF',
+                    text: '#5A6676',
+                    grid: '#DDE2EA',
+                    border: '#DDE2EA',
+                    up: '#1F6E4A',
+                    down: '#B42318',
+                    accent: '#8A5300'
+                };
+
+            if (window.Vela && typeof window.Vela.createTheme === 'function') {
+                return window.Vela.createTheme({
+                    colors: colors,
+                    radius: 'sm',
+                    font: fontStack
+                });
+            }
+
+            return {
+                background: colors.background,
+                textColor: colors.text,
+                gridColor: colors.grid,
+                borderColor: colors.border,
+                upColor: colors.up,
+                downColor: colors.down,
+                fontFamily: fontStack,
+                ui: {
+                    accent: colors.accent,
+                    radius: 'sm'
+                }
+            };
+        }
+
+
     async function ensureTechnicalChart() {
         if (velaChart) return velaChart;
         if (chartPromise) return chartPromise;
@@ -379,7 +426,7 @@
             technicalChartHost.replaceChildren();
             const chart = new window.Vela.Vela(`#technical-chart`, {
                 symbol: `icpress:${symbol}`, timeframe: timeframeSelect?.value || '1D', bars: 360,
-                theme: document.documentElement.classList.contains('dark-mode') ? 'dark' : 'light', live: false
+                theme: instrumentChartTheme(), live: false
             });
             chart.registerEngine('pine', new window.VelaPinets.PineEngine());
             velaChart = chart;
@@ -429,6 +476,8 @@
         if (technicalChartHost) technicalChartHost.hidden = !technicalMode;
         if (technicalGate) technicalGate.hidden = !technicalMode || authenticated;
         if (technicalControls) technicalControls.hidden = !technicalMode;
+        const attribution = byId('instrumentChartAttribution');
+        if (attribution) attribution.hidden = !technicalMode || !authenticated;
         if (!technicalMode || !authenticated) return;
         try {
             await ensureTechnicalChart();
@@ -455,7 +504,7 @@
 
     const themeObserver = new MutationObserver(() => {
         if (velaChart && typeof velaChart.setTheme === 'function') {
-            velaChart.setTheme(document.documentElement.classList.contains('dark-mode') ? 'dark' : 'light');
+            velaChart.setTheme(instrumentChartTheme());
         }
     });
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });

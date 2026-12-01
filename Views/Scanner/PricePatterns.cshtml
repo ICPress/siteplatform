@@ -5,7 +5,7 @@
     ViewData["Title"] = selected == null ? "Price Patterns" : selected.Pattern.Name + " · Price Patterns";
     var total = Model.Scanner.TotalIdentifiedPatterns;
     var headerDescription = selected == null
-        ? "Browse instruments by the latest active chart patterns and options-wall positioning."
+        ? "Browse instruments by the latest active chart patterns and options-wall positioning powered by XWaves."
         : selected.Pattern.Category + " · Instruments with this active price-pattern signal.";
     var groups = Model.Scanner.Patterns.Where(x => x.Count > 0)
         .GroupBy(x => x.Category).ToList();
@@ -19,7 +19,13 @@
             </nav>
         }
         <span class="instrument-category-badge">Technical pattern scanner</span>
-        <h1 class="instrument-title">@(selected == null ? "Price Patterns" : selected.Pattern.Name)</h1>
+        <div class="scanner-heading-row">
+            <h1 class="instrument-title">@(selected == null ? "Price Patterns" : selected.Pattern.Name)</h1>
+            <span class="scanner-heading-brand">
+                <img class="scanner-wordmark-light" src="/assets/images/xwaves-wordmark-light.png" alt="XWaves" width="512" height="107">
+                <img class="scanner-wordmark-dark" src="/assets/images/xwaves-wordmark.png" alt="XWaves" width="512" height="107">
+            </span>
+        </div>
         <div class="instrument-meta-row">
             <div class="instrument-meta-primary">
                 <span class="instrument-meta-copy">@headerDescription</span>

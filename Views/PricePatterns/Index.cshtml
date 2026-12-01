@@ -13,15 +13,21 @@
             <span class="beta-kicker">Technical pattern scanner</span>
             @if (selected == null)
             {
-                <h1>Price Patterns <span class="pattern-total-count">@total identified patterns</span></h1>
-                <p>Browse instruments by the latest active chart patterns and options-wall positioning.</p>
+                <div class="scanner-heading-row"><h1>Price Patterns <span class="pattern-total-count">@total identified patterns</span></h1><span class="scanner-heading-brand">
+                <img class="scanner-wordmark-light" src="/assets/images/xwaves-wordmark-light.png" alt="XWaves" width="512" height="107">
+                <img class="scanner-wordmark-dark" src="/assets/images/xwaves-wordmark.png" alt="XWaves" width="512" height="107">
+            </span></div>
+                <p>Browse instruments by the latest active chart patterns and options-wall positioning powered by XWaves.</p>
             }
             else
             {
                 <nav class="instrument-breadcrumbs" aria-label="Breadcrumb">
                     <a href="/price_patterns">Price Patterns</a><span>/</span><strong>@selected.Pattern.Name</strong>
                 </nav>
-                <h1>@selected.Pattern.Name <span class="pattern-total-count">@selected.Count @(selected.Count == 1 ? "instrument" : "instruments")</span></h1>
+                <div class="scanner-heading-row"><h1>@selected.Pattern.Name <span class="pattern-total-count">@selected.Count @(selected.Count == 1 ? "instrument" : "instruments")</span></h1><span class="scanner-heading-brand">
+                <img class="scanner-wordmark-light" src="/assets/images/xwaves-wordmark-light.png" alt="XWaves" width="512" height="107">
+                <img class="scanner-wordmark-dark" src="/assets/images/xwaves-wordmark.png" alt="XWaves" width="512" height="107">
+            </span></div>
                 <p>@selected.Pattern.Category · Instruments with this active price-pattern signal.</p>
             }
         </div>

@@ -3076,3 +3076,14 @@ html.dark-mode { --icp-eyebrow:#FFC53D; }
 .compare-content .instrument-dashboard-content > .instrument-section .compare-section-heading,.compare-content .beta-feature-shell .compare-section-heading {margin-bottom:18px;}
 .compare-content .beta-feature-shell .compare-section-heading h2 {font:600 clamp(1.625rem,2.6vw,2.125rem)/1.12 var(--font-primary);margin:0;}
 @media(max-width:480px){.compare-content .research-levelmap .lm-row {grid-template-columns:minmax(0,1.2fr) minmax(0,.85fr) minmax(0,.8fr);gap:6px;}.compare-content .research-levelmap .lm-price,.compare-content .research-levelmap .lm-distance {font-size:.7rem;overflow-wrap:anywhere;}.compare-masthead .instrument-currency-label {padding-left:8px;}}
+
+
+/* Scanner title: responsive XWaves wordmark, using the existing theme state. */
+.scanner-heading-row {display:flex;align-items:center;justify-content:space-between;gap:clamp(10px,2vw,24px);min-width:0;width:100%;}
+.scanner-heading-row > h1 {flex:1 1 0;min-width:0;overflow-wrap:break-word;}
+.scanner-heading-brand {display:block;flex:0 0 clamp(80px,16vw,180px);max-width:34%;margin-left:auto;}
+.scanner-heading-brand img {display:block;width:100%;height:auto;max-width:100%;object-fit:contain;}
+.scanner-heading-brand .scanner-wordmark-dark {display:none;}
+html.dark-mode .scanner-heading-brand .scanner-wordmark-light,html[data-theme="dark"] .scanner-heading-brand .scanner-wordmark-light {display:none;}
+html.dark-mode .scanner-heading-brand .scanner-wordmark-dark,html[data-theme="dark"] .scanner-heading-brand .scanner-wordmark-dark {display:block;}
+@media(max-width:480px){.scanner-heading-row{gap:10px;}.scanner-heading-brand{flex-basis:clamp(80px,25vw,110px);}}

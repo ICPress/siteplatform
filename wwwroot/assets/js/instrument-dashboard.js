@@ -19,23 +19,33 @@
     window.addEventListener('resize', updateInstrumentHeaderOffset, { passive: true });
     window.addEventListener('scroll', updateInstrumentHeaderOffset, { passive: true });
 
-    // Keep the prototype's left-hand on-page navigation in sync with scrolling.
+    // Horizontal comparison-theme page navigation. Nested price map is on the same
+    // row as the chart on wide screens; the selected link remains usable by keyboard.
     const sectionLinks = [...root.querySelectorAll('.research-section-tabs a[href^="#"]')];
     if (sectionLinks.length) {
         const activate = href => sectionLinks.forEach(link => {
             if (link.getAttribute('href') === href) link.setAttribute('aria-current', 'location');
             else link.removeAttribute('aria-current');
         });
-        sectionLinks.forEach(link => link.addEventListener('click', () => activate(link.getAttribute('href'))));
-        if ('IntersectionObserver' in window) {
-            const observed = sectionLinks.map(link => ({ link, target: document.querySelector(link.getAttribute('href')) })).filter(item => item.target);
-            const observer = new IntersectionObserver(() => {
-                const offset = window.innerWidth >= 1180 ? 120 : 145;
-                const visible = observed.filter(item => item.target.getBoundingClientRect().top <= offset);
-                if (visible.length) activate(visible[visible.length - 1].link.getAttribute('href'));
-            }, { rootMargin: '-100px 0px -60% 0px', threshold: 0 });
-            observed.forEach(item => observer.observe(item.target));
-        }
+        const targets = sectionLinks.map(link => ({link, target: document.getElementById(link.hash.slice(1))})).filter(item => item.target);
+        let pending = false;
+        let preferred = null;
+        sectionLinks.forEach(link => link.addEventListener('click', () => { preferred = link; activate(link.hash); }));
+        const sync = () => {
+            if (pending) return;
+            pending = true;
+            requestAnimationFrame(() => {
+                pending = false;
+                const offset = (siteHeader?.getBoundingClientRect().height || 56) + (root.querySelector('.research-section-tabs')?.offsetHeight || 48) + 22;
+                const passed = targets.filter(item => item.target.getBoundingClientRect().top <= offset);
+                const latest = passed.sort((a,b) => b.target.getBoundingClientRect().top - a.target.getBoundingClientRect().top)[0] || targets[0];
+                if (preferred && Math.abs(document.getElementById(preferred.hash.slice(1))?.getBoundingClientRect().top - offset) < 100) return;
+                preferred = null;
+                if (latest) activate(latest.link.hash);
+            });
+        };
+        window.addEventListener('scroll', sync, {passive:true});
+        window.addEventListener('resize', sync, {passive:true});
     }
     const authenticated = root.dataset.authenticated === 'true';
     const symbol = root.dataset.symbol;
@@ -102,10 +112,11 @@
         catch (error) { console.warn('Unable to parse price levels', error); }
         const horizons = [{key:'week', label:'Week', days:5}, {key:'month', label:'Month', days:21}, {key:'year', label:'Year', days:252}];
         const close = Number(levelMap.dataset.referenceClose);
+        const hasClose = levelMap.dataset.referenceClose !== '' && Number.isFinite(close) && close > 0;
         const roc = Number(root.dataset.averageRoc);
         const rocReady = root.dataset.averageRoc !== '' && Number.isFinite(roc) && roc >= 0 && Number.isFinite(close) && close > 0;
         const state = {horizon:'week', category:'all'};
-        const money = value => Number(value).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:3,maximumFractionDigits:3});
+        const money = value => Number(value).toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:3});
         const pct = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(3)}%`;
         const distance = value => (value / close - 1) * 100;
         const normalized = levels.map((level, index) => ({
@@ -117,12 +128,6 @@
             if (!rocReady) return 'week'; // Show levels, but identify that there is no ROC classification.
             const extent = Math.max(Math.abs(distance(level.low)), Math.abs(distance(level.high)));
             return horizons.find(h => extent <= roc * h.days + 1e-9)?.key || null;
-        }
-        function wordBoundary(description) {
-            if (description.length <= 100) return description;
-            const previous = description.lastIndexOf(' ',100), next = description.indexOf(' ',100);
-            if (previous < 0) return next < 0 ? description.slice(0,100) : description.slice(0,next);
-            return next < 0 || (100-previous) <= (next-100) ? description.slice(0,previous) : description.slice(0,next);
         }
         const make = (tag, className, value) => {
             const el = document.createElement(tag);
@@ -143,33 +148,12 @@
             });
             root.querySelectorAll('[data-category]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.category===state.category)));
             byId('lm-horizon-panel').setAttribute('aria-labelledby',`lm-horizon-${state.horizon}`);
-            byId('lm-reference-close').textContent=money(close);
-            byId('lm-reference-date').textContent=(levelMap.dataset.referenceDate || 'Close date unavailable')+' · recorded market close';
-            const from = activeIndex ? roc * horizons[activeIndex-1].days : 0;
             const envelope = roc * active.days;
-            byId('lm-envelope').textContent = rocReady ? `${activeIndex ? '> '+from.toFixed(3)+'% to ' : '0% to '}${envelope.toFixed(3)}% absolute distance` : 'ROC history unavailable';
-            byId('lm-roc-sample').textContent = rocReady ? `${roc.toFixed(3)}% mean absolute daily ROC · ${root.dataset.rocSample || 0} returns` : 'Insufficient closing-price history for ROC';
-            byId('lm-horizon-note').textContent = `${active.days} trading days${activeIndex ? ' · excludes '+(activeIndex===1?'Week':'Week & Month') : ''}`;
             const rows = normalized.filter(level=>categoryMatches(level)&&bucket(level)===state.horizon).sort((x,y)=>x.low-y.low);
             const outside = normalized.filter(level=>bucket(level)===null).length;
             byId('lm-filter-status').textContent = rocReady
-                ? `${rows.length} levels in ${active.label}. ${activeIndex?'Earlier-horizon levels are excluded.':'Each level appears in its first qualifying horizon.'} ${outside?outside+' levels outside Year are omitted.':''}`
-                : `${rows.length} levels shown without horizon classification because historical ROC is unavailable.`;
-            const numbers = rows.flatMap(level=>[distance(level.low),distance(level.high)]);
-            const minimum = Math.min(0,...numbers), maximum = Math.max(0,...numbers);
-            const padding = Math.max(1, (maximum-minimum)*0.08);
-            const step = maximum-minimum>100?20:maximum-minimum>40?10:maximum-minimum>15?5:1;
-            const lower = Math.max(-100, Math.floor((minimum-padding)/step)*step), upper = Math.ceil((maximum+padding)/step)*step;
-            const position = value => Math.min(100,Math.max(0,(value-lower)/(upper-lower || 1)*100));
-            const zero = position(0);
-            levelMap.style.setProperty('--lm-zero',`${zero}%`);
-            byId('lm-range-caption').textContent=`Display scale: ${pct(lower)} to ${pct(upper)} · auto-fit to selected levels`;
-            const axis = byId('lm-axis'); axis.replaceChildren();
-            const ticks = [lower,lower+(upper-lower)*.25,0,lower+(upper-lower)*.75,upper].sort((x,y)=>x-y);
-            [...new Set(ticks.map(value=>Number(value.toFixed(3))))].filter(t=>t===0||Math.abs(position(t)-zero)>10||t===lower||t===upper).forEach(t=>{
-                const tick = make('span','lm-axis-tick',`${t>0?'+':''}${t}%`);
-                tick.style.left=`${position(t)}%`; axis.append(tick);
-            });
+                ? `${active.label}: levels up to ${envelope.toFixed(1)}% from the ${money(close)} close (${active.days} trading days × ${roc.toFixed(2)}% average daily move).${activeIndex ? ' Earlier horizons excluded.' : ''}${outside ? ' '+outside+' levels outside Year.' : ''}`
+                : hasClose ? `Historical average daily move unavailable. Distances use the ${money(close)} close; levels are not classified by horizon.` : 'Reference close unavailable; percentage distances cannot be calculated.';
             const container=byId('lm-rows'); container.replaceChildren();
             if (!rows.length) {
                 const empty=make('div','lm-empty');
@@ -180,43 +164,27 @@
                 container.append(empty); return;
             }
             rows.forEach(level=>{
-                const a = distance(level.low), b = distance(level.high), midpoint=(a+b)/2;
+                const a = distance(level.low), b = distance(level.high);
                 const range = Math.abs(level.high-level.low)>0.000001;
                 const priceText=range ? `${money(level.low)}–${money(level.high)}` : money(level.low);
                 const deltaText=range ? `${pct(a)} to ${pct(b)}` : pct(a);
                 const row=make('div','lm-row');
                 const name=make('div','lm-name-column');
                 const label=make('div','lm-name',level.name);
-                label.append(make('span','lm-tag',level.category));
+                const tag = make('span','lm-tag',level.category); tag.dataset.group = level.category; label.append(tag);
                 name.append(label);
-                if (level.description) {
-                    const short=wordBoundary(level.description);
-                    const truncated=short.length<level.description.length;
-                    const desc=make('p','lm-description',truncated?short+'…':short);
-                    name.append(desc);
-                    if (truncated) {
-                        const toggle=make('button','lm-desc-toggle','View more');toggle.type='button';toggle.setAttribute('aria-expanded','false');
-                        toggle.addEventListener('click',()=>{
-                            const expanded=toggle.getAttribute('aria-expanded')!=='true';
-                            toggle.setAttribute('aria-expanded',String(expanded));
-                            desc.textContent=expanded?level.description:short+'…';toggle.textContent=expanded?'Show less':'View more';
-                        });
-                        name.append(toggle);
-                    }
+                if (level.description || level.formula || level.date) {
+                    const detail = make('details','lm-level-detail');
+                    detail.append(make('summary','','Description'));
+                    if (level.description) detail.append(make('p','lm-description',level.description));
+                    if (level.formula) detail.append(make('span','lm-level-formula',`Formula: ${level.formula}`));
+                    if (level.date) detail.append(make('span','lm-level-formula',`Analysis date: ${level.date}`));
+                    name.append(detail);
                 }
-                if (level.formula) name.append(make('span','lm-level-formula',`Formula: ${level.formula}`));
-                const track=make('div','lm-plot');track.setAttribute('aria-label',`${deltaText} from reference close`);
-                const bar=make('span','lm-bar');bar.dataset.group=level.category;
-                bar.style.left=`${Math.min(zero,position(midpoint))}%`;
-                bar.style.width=`${Math.max(.5,Math.abs(position(midpoint)-zero))}%`;
-                track.append(bar);
-                if (range) {
-                    const zone=make('span','lm-zone');zone.style.left=`${position(Math.min(a,b))}%`;
-                    zone.style.width=`${Math.max(.6,position(Math.max(a,b))-position(Math.min(a,b)))}%`;
-                    track.append(zone);
-                }
-                const marker=make('span','lm-point');marker.style.left=`${position(midpoint)}%`;track.append(marker);
-                row.append(name,track,make('strong','lm-price',priceText),make('strong','lm-distance',deltaText));
+                const price=make('strong','lm-price',priceText);
+                const delta=make('strong','lm-distance',deltaText);
+                delta.dataset.direction = a > 0 && b > 0 ? 'up' : a < 0 && b < 0 ? 'down' : 'mixed';
+                row.append(name,price,delta);
                 container.append(row);
             });
         }
@@ -371,27 +339,12 @@
     }
 
         function instrumentChartTheme() {
-            const isDark = document.documentElement.classList.contains('dark-mode');
+            // Reference comparison theme uses a dark chart stage in both modes.
             const fontStack = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-            const colors = isDark
-                ? {
-                    background: '#0E141F',
-                    text: '#8592A6',
-                    grid: '#1E2737',
-                    border: '#1E2737',
-                    up: '#7EE0A8',
-                    down: '#FF8A80',
-                    accent: '#FFC53D'
-                }
-                : {
-                    background: '#FFFFFF',
-                    text: '#5A6676',
-                    grid: '#DDE2EA',
-                    border: '#DDE2EA',
-                    up: '#1F6E4A',
-                    down: '#B42318',
-                    accent: '#8A5300'
-                };
+            const colors = {
+                background: '#0E141F', text: '#8592A6', grid: '#1E2737',
+                border: '#1E2737', up: '#7EE0A8', down: '#FF8A80', accent: '#FFC53D'
+            };
 
             if (window.Vela && typeof window.Vela.createTheme === 'function') {
                 return window.Vela.createTheme({

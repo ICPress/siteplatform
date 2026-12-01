@@ -7,7 +7,7 @@
         : Model.CountryCode.ToUpperInvariant() + "-listed large-cap and mid-cap companies in this industry group, using the latest market close.";
     ViewData["Title"] = (Model.SelectedGroup ?? marketName) + " · Companies";
 }
-<header class="instrument-page-header">
+<header class="instrument-page-header compare-masthead">
     <div class="container instrument-page-header-inner">
         @if (!string.IsNullOrWhiteSpace(Model.SelectedGroup))
         {
@@ -19,7 +19,6 @@
         <h1 class="instrument-title">@(Model.SelectedGroup ?? marketName)</h1>
         <div class="instrument-meta-row">
             <div class="instrument-meta-primary">
-                <span class="instrument-meta-avatar" aria-hidden="true"><i class="fas fa-chart-pie"></i></span>
                 <span class="instrument-meta-copy">@description</span>
             </div>
             @if (!string.IsNullOrWhiteSpace(Model.LatestCloseDate))
@@ -39,7 +38,8 @@
     </div>
 </header>
 
-<section class="container country-market-page">
+<section class="container country-market-page compare-content">
+    <div class="compare-section-heading"><span class="compare-index">01</span><div><h2>Market directory</h2><p>Companies grouped by industry, with latest recorded closing prices and a summary of advancing and declining instruments in each group.</p></div></div>
     @if (Model.Groups.Count == 0)
     {
         <div class="country-market-empty">No company closing prices are available for the latest recorded trading date.</div>
@@ -52,8 +52,8 @@
                 <header class="country-market-group-head">
                     <h2><a href="@marketPath/group/@Uri.EscapeDataString(group.Name)">@group.Name</a></h2>
                     <div class="country-market-group-summary" aria-label="Daily movement summary">
-                        <span class="market-up"><i class="fas fa-arrow-up" aria-hidden="true"></i> @group.GreenCount</span>
-                        <span class="market-down"><i class="fas fa-arrow-down" aria-hidden="true"></i> @group.RedCount</span>
+                        <span class="market-up"><i class="fas fa-arrow-up" aria-hidden="true"></i> @group.GreenCount advances</span>
+                        <span class="market-down"><i class="fas fa-arrow-down" aria-hidden="true"></i> @group.RedCount declines</span>
                     </div>
                 </header>
                 <div class="country-market-company-list">

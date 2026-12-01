@@ -110,11 +110,11 @@
         const container = text('div', '', 'tradingview-widget-container'); container.style.height = '100%'; container.style.width = '100%';
         const widget = text('div', '', 'tradingview-widget-container__widget'); widget.style.height = '100%'; widget.style.width = '100%';
         const script = document.createElement('script'); script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'; script.async = true;
-        script.textContent = JSON.stringify({autosize:true, symbol, interval:compact ? '60' : 'D', ...(compact ? {range:'1D', hide_legend:true, hide_volume:true} : {}), timezone:'Etc/UTC', theme:host.id === 'overview-chart' || document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', style:'1', locale:'en', allow_symbol_change:false, hide_top_toolbar:compact, hide_side_toolbar:true, calendar:false, support_host:'https://www.tradingview.com'});
+        script.textContent = JSON.stringify({autosize:true, symbol, interval:compact ? '60' : 'D', ...(compact ? {range:'1D', hide_legend:true, hide_volume:true} : {}), timezone:'Etc/UTC', theme:['overview-chart','instrument-chart'].includes(host.id) || document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', style:'1', locale:'en', allow_symbol_change:false, hide_top_toolbar:compact, hide_side_toolbar:true, calendar:false, support_host:'https://www.tradingview.com'});
         script.onerror = () => { widget.replaceChildren(text('p', 'The chart could not load. Please try again later.', 'chart-fallback')); };
         container.append(widget, script); host.append(container);
     }
-    new MutationObserver(() => { for (const [host, config] of charts) { if (host.id !== 'overview-chart') renderChart(host, config.symbol, config.compact); } }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+    new MutationObserver(() => { for (const [host, config] of charts) { if (!['overview-chart','instrument-chart'].includes(host.id)) renderChart(host, config.symbol, config.compact); } }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
     const instrumentChart = byId('instrument-chart');
     if (instrumentChart) renderChart(instrumentChart, instrumentChart.dataset.symbol);
     const modeToggle = byId('chartModeToggle'), expandToggle = byId('marketExpandToggle');

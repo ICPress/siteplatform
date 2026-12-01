@@ -10,7 +10,7 @@
     var groups = Model.Scanner.Patterns.Where(x => x.Count > 0)
         .GroupBy(x => x.Category).ToList();
 }
-<header class="instrument-page-header">
+<header class="instrument-page-header compare-masthead">
     <div class="container instrument-page-header-inner">
         @if (selected != null)
         {
@@ -22,7 +22,6 @@
         <h1 class="instrument-title">@(selected == null ? "Price Patterns" : selected.Pattern.Name)</h1>
         <div class="instrument-meta-row">
             <div class="instrument-meta-primary">
-                <span class="instrument-meta-avatar" aria-hidden="true"><i class="fas fa-wave-square"></i></span>
                 <span class="instrument-meta-copy">@headerDescription</span>
             </div>
             <div class="instrument-meta-stats pattern-heading-stats">
@@ -47,7 +46,8 @@
     </div>
 </header>
 
-<section class="container country-market-page price-patterns-page">
+<section class="container country-market-page price-patterns-page compare-content">
+    <div class="compare-section-heading"><span class="compare-index">01</span><div><h2>@(selected == null ? "Active price patterns" : "Matching instruments")</h2><p>@(selected == null ? "Select a target pattern you wish to trade or track to find stocks with that chart price pattern." : "Latest instruments with this active signal.")</p></div></div>
     @if (selected == null)
     {
         @if (groups.Count == 0)

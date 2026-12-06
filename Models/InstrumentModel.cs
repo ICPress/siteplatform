@@ -26,6 +26,10 @@ public sealed class InstrumentModel
     public bool BetaJoined { get; set; }
     public bool BetaEnabled { get; set; }
     public bool ViewLimitExceeded { get; set; }
+    public bool GuestResearchAllowed { get; set; }
+    public bool IsVerifiedCrawler { get; set; }
+    public bool GuestAccessUnavailable { get; set; }
+    public bool GuestLimitExceeded { get; set; }
     public int InstrumentViewsUsed { get; set; }
     public string? InstrumentViewRetryAtUtc { get; set; }
     public bool HasLatestPriceLevels { get; set; }

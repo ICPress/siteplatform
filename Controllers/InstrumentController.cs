@@ -12,7 +12,7 @@ using Platform.Instruments;
 namespace siteplatform.Controllers;
 
 [Route("instrument")]
-public class InstrumentController(PlatformApi api, IWebHostEnvironment environment) : Controller
+public class InstrumentController(PlatformApi api, IWebHostEnvironment environment, GuestAccessService guestAccess) : Controller
 {
     private string? Token => User.FindFirstValue("api_token");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -22,12 +22,12 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
     };
 
     [HttpGet("{country}/{exchange}/{symbol}")]
-    [ResponseCache(Duration = 120, VaryByHeader = "Cookie")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Index(string country, string exchange, string symbol)
     {
         var model = await LoadDashboardModel(country, exchange, symbol);
         if (model == null) return NotFound();
-        if (User.Identity?.IsAuthenticated == true) Response.Headers.CacheControl = "private, no-cache";
+        if (model.GuestAccessUnavailable) Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         return View(model);
     }
 
@@ -56,18 +56,21 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         };
     }
 
-    [Authorize]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("{country}/{exchange}/{symbol}/bars")]
 
     public async Task<IActionResult> Bars(string country, string exchange, string symbol,
         string? before = null, string timeframe = "1D", int limit = 300,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(Token)) return Unauthorized();
+        var guest = User.Identity?.IsAuthenticated == true ? null : await guestAccess.GetAsync(HttpContext);
+        if (User.Identity?.IsAuthenticated == true ? string.IsNullOrWhiteSpace(Token) : guest == null || guest.IsCrawler)
+            return Unauthorized();
         var query = $"?timeframe={Uri.EscapeDataString(timeframe)}&limit={limit}" +
             (string.IsNullOrWhiteSpace(before) ? "" : "&before=" + Uri.EscapeDataString(before));
         using var response = await api.SendAsync(HttpMethod.Get,
-            $"Market/bars/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}{query}", token: Token);
+            $"Market/bars/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}{query}", token: Token, guestTicket: guest?.Ticket);
         return new ContentResult
         {
             StatusCode = (int)response.StatusCode,
@@ -76,12 +79,16 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         };
     }
 
-    [Authorize]
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [HttpGet("{country}/{exchange}/{symbol}/pine-scripts")]
     public async Task<IActionResult> PineScripts(string country, string exchange, string symbol)
     {
+        var guest = User.Identity?.IsAuthenticated == true ? null : await guestAccess.GetAsync(HttpContext);
+        if (User.Identity?.IsAuthenticated == true ? string.IsNullOrWhiteSpace(Token) : guest == null || guest.IsCrawler)
+            return Unauthorized();
         using var response = await api.SendAsync(HttpMethod.Get,
-            $"Instrument/pine-scripts/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}", token: Token);
+            $"Instrument/pine-scripts/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}", token: Token, guestTicket: guest?.Ticket);
         return new ContentResult
         {
             StatusCode = (int)response.StatusCode,
@@ -237,6 +244,7 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
 
         var key = $"{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}";
         var isAuthenticated = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(Token);
+        var guest = User.Identity?.IsAuthenticated == true ? null : await guestAccess.GetAsync(HttpContext);
         var previewQuery = "Instrument/pattern?country=" + Uri.EscapeDataString(country) +
             "&market=" + Uri.EscapeDataString(exchange) + "&symbol=" + Uri.EscapeDataString(symbol) + "&preview=true";
 
@@ -244,8 +252,8 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         var rocTask = GetApiAsync<InstrumentRocModel>($"Instrument/roc/{key}");
         var pineStatusTask = GetApiAsync<PineStatusModel>($"Instrument/pine-status/{key}");
         var patternPreviewTask = GetApiAsync<InstrumentPatternSummaryModel>(previewQuery);
-        var accessTask = isAuthenticated
-            ? GetApiAsync<InstrumentViewAccessModel>($"Instrument/view-access/{key}", Token)
+        var accessTask = isAuthenticated || guest != null
+            ? GetApiAsync<InstrumentViewAccessModel>($"Instrument/view-access/{key}", Token, guest?.Ticket)
             : Task.FromResult<InstrumentViewAccessModel?>(null);
         var betaStatusTask = isAuthenticated
             ? GetApiAsync<BetaWaitlistStatusModel>("Instrument/beta-waitlist/status", Token)
@@ -266,27 +274,33 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         var access = accessTask.Result;
         model.BetaJoined = betaStatusTask.Result?.Joined == true;
         model.BetaEnabled = access?.BetaEnabled == true || betaStatusTask.Result?.BetaEnabled == true;
-        model.ViewLimitExceeded = isAuthenticated && !model.BetaEnabled && (access == null || !access.Allowed);
+        model.GuestResearchAllowed = !isAuthenticated && guest != null && access is { Found: true, Allowed: true };
+        model.IsVerifiedCrawler = guest?.IsCrawler == true;
+        model.GuestAccessUnavailable = !isAuthenticated && (guest == null || access == null || !access.Found);
+        model.GuestLimitExceeded = !isAuthenticated && guest != null && access is { Found: true, Allowed: false };
+        model.ViewLimitExceeded = (isAuthenticated && !model.BetaEnabled && (access == null || !access.Allowed))
+            || model.GuestLimitExceeded || model.GuestAccessUnavailable;
+        if (model.GuestLimitExceeded || model.GuestAccessUnavailable)
+            model.PatternPreview.Patterns = [];
         model.InstrumentViewsUsed = access?.ViewsUsed ?? 0;
         model.InstrumentViewRetryAtUtc = access?.RetryAtUtc?.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
-        // Public visitors still receive the blurred preview data. Authenticated
-        // non-beta users only receive it while their rolling instrument allowance
-        // is available; API endpoints independently enforce the same allowance.
-        if (!model.ViewLimitExceeded)
+        // Never fetch or serialize protected research when a guest is blocked.
+        // The API independently enforces the monthly / registered-user quotas.
+        if (!model.ViewLimitExceeded && (isAuthenticated || model.GuestResearchAllowed))
         {
             var apiToken = isAuthenticated ? Token : null;
-            var pivotTask = isAuthenticated
-                ? GetApiAsync<List<InstrumentLevelModel>>($"Instrument/pivots/{key}", apiToken)
+            var pivotTask = isAuthenticated || model.GuestResearchAllowed
+                ? GetApiAsync<List<InstrumentLevelModel>>($"Instrument/pivots/{key}", apiToken, guest?.Ticket)
                 : Task.FromResult<List<InstrumentLevelModel>?>(null);
-            var gexTask = isAuthenticated
-                ? GetApiAsync<List<InstrumentGexModel>>($"Instrument/gex/{key}", apiToken)
+            var gexTask = isAuthenticated || model.GuestResearchAllowed
+                ? GetApiAsync<List<InstrumentGexModel>>($"Instrument/gex/{key}", apiToken, guest?.Ticket)
                 : Task.FromResult<List<InstrumentGexModel>?>(null);
             var periodsTask = isAuthenticated && model.HasSecFilings
                 ? GetApiAsync<AvailablePeriodsModel>($"Instrument/periods/{key}", apiToken)
                 : Task.FromResult<AvailablePeriodsModel?>(new AvailablePeriodsModel());
-            var patternDetailsTask = isAuthenticated
-                ? GetApiAsync<InstrumentPatternSummaryModel>(previewQuery.Replace("&preview=true", ""), Token)
+            var patternDetailsTask = isAuthenticated || model.GuestResearchAllowed
+                ? GetApiAsync<InstrumentPatternSummaryModel>(previewQuery.Replace("&preview=true", ""), apiToken, guest?.Ticket)
                 : Task.FromResult<InstrumentPatternSummaryModel?>(null);
             var scriptsTask = isAuthenticated && model.HasPineScript
                 ? GetApiAsync<PineScriptsModel>($"Instrument/pine-scripts/{key}", Token)
@@ -298,6 +312,7 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
             model.HasFutureGex = model.HasFutureGex || model.FutureGex.Count > 0;
             model.AvailablePeriods = periodsTask.Result ?? new AvailablePeriodsModel();
             model.PatternDetails = patternDetailsTask.Result;
+            model.PatternPreview.Patterns = model.PatternDetails?.Patterns ?? [];
             model.PineScripts = scriptsTask.Result;
         }
         else
@@ -312,11 +327,11 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         return model;
     }
 
-    private async Task<T?> GetApiAsync<T>(string path, string? token = null)
+    private async Task<T?> GetApiAsync<T>(string path, string? token = null, string? guestTicket = null)
     {
         try
         {
-            using var response = await api.SendAsync(HttpMethod.Get, path, token: token);
+            using var response = await api.SendAsync(HttpMethod.Get, path, token: token, guestTicket: guestTicket);
             if (!response.IsSuccessStatusCode) return default;
             return await response.Content.ReadFromJsonAsync<T>();
         }

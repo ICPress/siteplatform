@@ -1,121 +1,167 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
-using SimpleMvcSitemap;
-using SimpleMvcSitemap.Images;
-using SimpleMvcSitemap.News;
+using Microsoft.Extensions.Caching.Memory;
 using siteplatform.Util;
 
 namespace siteplatform.Controllers;
 
-public class SitemapController : Controller
+// Generate standards-compliant XML directly; no third-party sitemap dependency.
+public class SitemapController(
+    IHttpClientFactory clients, IMemoryCache cache,
+    ILogger<SitemapController> logger, ServerSettings settings) : Controller
 {
-    private readonly ISitemapProvider _sitemapProvider;
-    private readonly ILogger<SitemapController> _logger;
-    private readonly ServerSettings _serverSettings;
+    private static readonly XNamespace Sm = "http://www.sitemaps.org/schemas/sitemap/0.9";
+    private static readonly XNamespace News = "http://www.google.com/schemas/sitemap-news/0.9";
+    private static readonly XNamespace Image = "http://www.google.com/schemas/sitemap-image/1.1";
+    private const int PageSize = 10_000;
+    private const string ListingCacheKey = "sitemap-listings-v1";
+    private sealed record Listing(string CountryCode, string Exchange, string Symbol);
 
-    private const string PublicationName = "ICPress";
+    // Fixed public origin avoids generating internal/proxy URLs or trusting Host headers.
+    private string Absolute(string path) => settings.SitemapBaseUrl.TrimEnd('/') + path;
 
-    public SitemapController(
-        ISitemapProvider sitemapProvider,
-        ILogger<SitemapController> logger,
-        ServerSettings serverSettings)
+    [HttpGet("/sitemap")]
+    [HttpGet("/sitemap/index")]
+    [HttpGet("/sitemap.xml")]
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
-        _sitemapProvider = sitemapProvider;
-        _logger = logger;
-        _serverSettings = serverSettings;
-    }
-
-    public async Task<ActionResult> Index()
-    {
-        var nodes = new List<SitemapNode>(300);
-        var api      = _serverSettings.PublicApiUrl;
-        var smallCDN = _serverSettings.CDNRequestSmallPath;
-        var bigCDN   = _serverSettings.CDNRequestLargePath;
-
         try
         {
-            using var httpClient = new HttpClient();
-
-            // Fetch latest 18 — included in Google News sitemap with full metadata
-            var latest = await httpClient.GetFromJsonAsync<List<StoryPublishedModel>>(
-                $"{api}/article/latest?count=18");
-
-            if (latest == null)
-                return Problem("Could not create a sitemap at this moment", null, 500, "Server Error");
-
-            foreach (var article in latest)
-            {
-                var node = BuildNewsNode(article, smallCDN, bigCDN);
-                if (node != null) nodes.Add(node);
-            }
-
-            // Fetch remaining articles — URL + dates only, no news metadata
-            var rest = await httpClient.GetFromJsonAsync<List<StoryPublishedModel>>(
-                $"{api}/article/latest?count=3000&offset=18");
-
-            if (rest == null)
-                return Problem("Could not create a sitemap at this moment", null, 500, "Server Error");
-
-            foreach (var article in rest)
-            {
-                var node = BuildBasicNode(article);
-                if (node != null) nodes.Add(node);
-            }
+            var listings = await GetListings(cancellationToken);
+            var root = new XElement(Sm + "sitemapindex",
+                SitemapLink("/sitemap-articles.xml"));
+            for (int i = 0; i < (listings.Length + (long)PageSize - 1) / PageSize; i++)
+                root.Add(SitemapLink($"/sitemap-instruments-{i + 1}.xml"));
+            return Xml(root);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
-            _logger.LogError("SitemapController Exception: {0}", ex.Message);
-            return View(null);
+            return Unavailable(ex);
         }
-
-        return _sitemapProvider.CreateSitemap(new SitemapModel(nodes));
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
-    private SitemapNode? BuildNewsNode(StoryPublishedModel article, string smallCDN, string bigCDN)
+    [HttpGet("/sitemap-instruments-{page:int}.xml")]
+    public async Task<IActionResult> Instruments(int page, CancellationToken cancellationToken)
     {
-        if (article.SlugTitle == null) return null;
-
-        var title      = ResolveTitle(article);
-        var pubDate    = ParseTimestamp(article.Timestamp);
-        var langCode   = string.IsNullOrEmpty(article.LangCode) ? "eng" : article.LangCode;
-        var imageUrl   = LinkUtil.GetDefaultImageLinkFromImageInfoMetadata(article.StylingInfo?.TitleBackgroundImage, bigCDN, smallCDN);
-
-        var node = new SitemapNode(Url.Action("Index", "Story", new { slugTitle = article.SlugTitle }))
+        if (page < 1) return NotFound();
+        try
         {
-            News = new SitemapNews(
-                newsPublication: new NewsPublication(name: PublicationName, language: langCode),
-                publicationDate: pubDate,
-                title: title),
-            ChangeFrequency = ChangeFrequency.Monthly,
-            LastModificationDate = pubDate
-        };
-
-        if (imageUrl != null)
-            node.Images = new List<SitemapImage> { new SitemapImage(imageUrl) };
-
-        return node;
+            var listings = await GetListings(cancellationToken);
+            long offset = ((long)page - 1) * PageSize;
+            if (offset >= listings.Length) return NotFound();
+            var root = new XElement(Sm + "urlset",
+                listings.Skip((int)offset).Take(PageSize).Select(path =>
+                    new XElement(Sm + "url", new XElement(Sm + "loc", Absolute(path)))));
+            // No fabricated lastmod: the catalog does not expose a dashboard modification timestamp.
+            return Xml(root);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            return Unavailable(ex);
+        }
     }
 
-    private SitemapNode? BuildBasicNode(StoryPublishedModel article)
+    [HttpGet("/sitemap-articles.xml")]
+    public async Task<IActionResult> Articles(CancellationToken cancellationToken)
     {
-        if (article.SlugTitle == null) return null;
-
-        return new SitemapNode(Url.Action("Index", "Story", new { slugTitle = article.SlugTitle }))
+        try
         {
-            ChangeFrequency = ChangeFrequency.Monthly,
-            LastModificationDate = ParseTimestamp(article.Timestamp)
-        };
+            using var client = clients.CreateClient("Sitemap");
+            var api = settings.PublicApiUrl.TrimEnd('/');
+            var latest = await client.GetFromJsonAsync<List<StoryPublishedModel>>(
+                $"{api}/article/latest?count=18", cancellationToken)
+                ?? throw new JsonException("Missing latest articles.");
+            var rest = await client.GetFromJsonAsync<List<StoryPublishedModel>>(
+                $"{api}/article/latest?count=3000&offset=18", cancellationToken)
+                ?? throw new JsonException("Missing article catalog.");
+            var root = new XElement(Sm + "urlset", new XAttribute(XNamespace.Xmlns + "news", News),
+                new XAttribute(XNamespace.Xmlns + "image", Image));
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var article in latest.Concat(rest))
+            {
+                if (string.IsNullOrWhiteSpace(article.SlugTitle)) continue;
+                var path = "/s/" + Uri.EscapeDataString(article.SlugTitle);
+                if (!seen.Add(path)) continue;
+                var node = new XElement(Sm + "url", new XElement(Sm + "loc", Absolute(path)));
+                XElement? newsNode = null;
+                if (DateTimeOffset.TryParse(article.Timestamp, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal, out var published))
+                {
+                    var modified = article.Updated?.ToUniversalTime() ?? published.UtcDateTime;
+                    node.Add(new XElement(Sm + "lastmod", modified.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)));
+                    // Google News metadata is only applicable to articles published in the last two days.
+                    if (published >= DateTimeOffset.UtcNow.AddDays(-2) && published <= DateTimeOffset.UtcNow && latest.Contains(article))
+                    {
+                        var language = string.IsNullOrWhiteSpace(article.LangCode) ? "en" : article.LangCode;
+                        if (language.Length == 3)
+                        {
+                            language = CultureInfo.GetCultures(CultureTypes.NeutralCultures)
+                                .FirstOrDefault(c => c.ThreeLetterISOLanguageName == language)?.TwoLetterISOLanguageName ?? language;
+                        }
+                        var title = string.IsNullOrEmpty(article.StoryTitle) ? article.EmptyTitle : article.StoryTitle;
+                        newsNode = new XElement(News + "news",
+                            new XElement(News + "publication", new XElement(News + "name", "ICPress"),
+                                new XElement(News + "language", language)),
+                            new XElement(News + "publication_date", published.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture)),
+                            new XElement(News + "title", title));
+                    }
+                }
+                node.Add(new XElement(Sm + "changefreq", "monthly"));
+                if (newsNode != null) node.Add(newsNode);
+                if (latest.Contains(article))
+                {
+                    var imageUrl = LinkUtil.GetDefaultImageLinkFromImageInfoMetadata(article.StylingInfo?.TitleBackgroundImage,
+                        settings.CDNRequestLargePath, settings.CDNRequestSmallPath);
+                    if (Uri.TryCreate(imageUrl, UriKind.Absolute, out var imageUri) &&
+                        (imageUri.Scheme == "https" || imageUri.Scheme == "http"))
+                        node.Add(new XElement(Image + "image", new XElement(Image + "loc", imageUri.AbsoluteUri)));
+                }
+                root.Add(node);
+            }
+            return Xml(root);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
+        {
+            return Unavailable(ex);
+        }
     }
 
-    private static string ResolveTitle(StoryPublishedModel article) =>
-        (!string.IsNullOrEmpty(article.StoryTitle)) ? article.StoryTitle! : article.EmptyTitle ?? "";
+    private async Task<string[]> GetListings(CancellationToken cancellationToken)
+    {
+        if (cache.TryGetValue<string[]>(ListingCacheKey, out var cached) && cached != null) return cached;
+        using var client = clients.CreateClient("Sitemap");
+        var rows = await client.GetFromJsonAsync<List<Listing>>(
+            settings.PublicApiUrl.TrimEnd('/') + "/Instrument/sitemap-listings", cancellationToken)
+            ?? throw new JsonException("Missing instrument catalog.");
+        var paths = rows.Select(row =>
+        {
+            if (string.IsNullOrWhiteSpace(row.CountryCode) || row.CountryCode.Length != 2 ||
+                string.IsNullOrWhiteSpace(row.Exchange) || row.Exchange.Length > 32 ||
+                string.IsNullOrWhiteSpace(row.Symbol) || row.Symbol.Length > 32)
+                throw new JsonException("Invalid listing returned by instrument catalog.");
+            return "/instrument/" + Uri.EscapeDataString(row.CountryCode.ToUpperInvariant()) + "/" +
+                Uri.EscapeDataString(row.Exchange) + "/" + Uri.EscapeDataString(row.Symbol);
+        }).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        cache.Set(ListingCacheKey, paths, TimeSpan.FromMinutes(5));
+        return paths;
+    }
 
-    private static DateTime ParseTimestamp(string? timestamp) =>
-        string.IsNullOrEmpty(timestamp)
-            ? DateTime.UtcNow
-            : DateTime.Parse(timestamp, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).ToUniversalTime();
+    private XElement SitemapLink(string path) => new(Sm + "sitemap", new XElement(Sm + "loc", Absolute(path)));
+
+    private IActionResult Xml(XElement root)
+    {
+        Response.Headers.CacheControl = "public, max-age=300";
+        return Content(new XDocument(root).ToString(SaveOptions.DisableFormatting), "application/xml", Encoding.UTF8);
+    }
+
+    private IActionResult Unavailable(Exception ex)
+    {
+        logger.LogError(ex, "Sitemap source unavailable");
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.RetryAfter = "300";
+        return StatusCode(503, "Sitemap data is temporarily unavailable.");
+    }
 }

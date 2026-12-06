@@ -143,7 +143,7 @@
         const select = row => {
             const host = byId('overview-chart');
             if (!host || charts.get(host)?.symbol === row.dataset.symbol) return;
-            byId('overview-symbol').textContent = row.dataset.label;
+            host.setAttribute('aria-label', row.dataset.label + ' ETF chart');
             for (const item of list.querySelectorAll('.etf-item')) { item.classList.toggle('active', item === row); item.setAttribute('aria-pressed', String(item === row)); }
             renderChart(host, row.dataset.symbol, true);
         };

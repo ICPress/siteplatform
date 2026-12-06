@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 
 public class ServerSettings
 {
+    // Configure the same independent random secret in the website and API via environment.
+    public string GuestAccessSecret { get; set; } = "";
+    public string[] GuestTrustedProxies { get; set; } = [];
     public string AndroidVerificationUrl { get; set; } = "https://icpress.org/account/verify";
     public string GoogleClientId { get; set; } = "";
 
@@ -41,5 +44,6 @@ public class ServerSettings
     public string APIEndpoint { get; set; } = "";
     public string SiteEndpoint { get; set; } = "";
     
+    public string SitemapBaseUrl { get; set; } = "https://icpress.org";
     public string PublicApiUrl { get; set; } = "";
 }

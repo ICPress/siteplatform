@@ -4,7 +4,9 @@
 @{
     ViewData["Title"] = Model.Name + " (" + Model.Symbol + ") · " + (Model.HasSecFilings ? "Company research" : "Instrument research");
     var isAuthenticated = User.Identity?.IsAuthenticated == true;
-    var canViewMemberSections = isAuthenticated && !Model.ViewLimitExceeded;
+    var canViewMemberSections = (isAuthenticated || Model.GuestResearchAllowed) && !Model.ViewLimitExceeded;
+    var canViewTechnicalChart = canViewMemberSections && !Model.IsVerifiedCrawler;
+    var showTechnicalChart = Model.HasPineScript && !Model.IsVerifiedCrawler;
     var listingPath = "/instrument/" + Uri.EscapeDataString(Model.CountryCode) + "/" + Uri.EscapeDataString(Model.Exchange) + "/" + Uri.EscapeDataString(Model.Symbol);
     var hasLabels = Model.HasPineScript && Model.HasPineLabels;
     var returnUrl = Uri.EscapeDataString(Context.Request.Path.Value ?? "/");
@@ -47,7 +49,15 @@
     }
     var levelJson = JsonSerializer.Serialize(levelItems, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 }
-@section MetaTags { <meta name="robots" content="noindex,follow"> }
+@section MetaTags {
+    @* The research is metered, not a crawler-only substitute for human content. *@
+    <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(new Dictionary<string, object> {
+        ["@context"] = "https://schema.org", ["@type"] = "WebPage",
+        ["name"] = Model.Name + " (" + Model.Symbol + ") research",
+        ["isAccessibleForFree"] = false,
+        ["hasPart"] = new Dictionary<string, object> { ["@type"] = "WebPageElement", ["isAccessibleForFree"] = false, ["cssSelector"] = ".metered-research" }
+    }))</script>
+}
 <header class="instrument-page-header compare-masthead">
     <div class="container instrument-page-header-inner">
         <nav class="instrument-breadcrumbs" aria-label="Breadcrumb">
@@ -103,7 +113,8 @@
 </header>
 <section class="container instrument-page compare-content" id="instrumentDashboard"
          data-symbol="@Model.Symbol" data-country="@Model.CountryCode" data-market="@Model.Exchange"
-         data-authenticated="@canViewMemberSections.ToString().ToLowerInvariant()"
+         data-authenticated="@canViewTechnicalChart.ToString().ToLowerInvariant()"
+         data-guest-limit="@Model.GuestLimitExceeded.ToString().ToLowerInvariant()"
          data-logged-in="@isAuthenticated.ToString().ToLowerInvariant()"
          data-view-limit-exceeded="@Model.ViewLimitExceeded.ToString().ToLowerInvariant()"
          data-beta-enabled="@Model.BetaEnabled.ToString().ToLowerInvariant()" data-current-year="@currentYear"
@@ -120,6 +131,10 @@
     </nav>
 
     <div class="instrument-dashboard-content">
+    @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
+    {
+        <aside class="guest-instrument-limit beta-gate-card" role="status"><partial name="_GuestInstrumentGate" model="Model" /></aside>
+    }
     <section id="marketExpandRegion" class="dashboard-hero instrument-section-panel" aria-labelledby="marketSectionTitle">
         <div class="compare-section-heading"><span class="compare-index">01</span><div><h2 id="marketSectionTitle">Market context</h2><p>Review price action, technical levels and options positioning. Descriptive only, not a forecast or a trade suggestion.</p></div></div>
         <div class="instrument-market-layout compare-market-grid">
@@ -134,7 +149,7 @@
                     }
                     <span class="compare-close-date">@Model.Snapshot.LatestCloseDate</span></div>
                     <div class="market-panel-actions">
-                        @if (Model.HasPineScript)
+                        @if (showTechnicalChart)
                         {
                             <div class="technical-view-controls" id="technicalViewControls" hidden>
                                 <label class="technical-timeframe-picker" for="technicalTimeframeSelect">Timeframe
@@ -145,8 +160,8 @@
                                     <button type="button" class="technical-view-toggle" id="technicalLabelsToggle" aria-pressed="false">Labels</button>
                                 }
                             </div>
-                            <button type="button" id="chartModeToggle" class="market-chart-mode-toggle" aria-pressed="@canViewMemberSections.ToString().ToLowerInvariant()" aria-controls="technical-chart">
-                                <i class="fas fa-chart-line" aria-hidden="true"></i><span>@(canViewMemberSections ? "Live chart" : "Technical chart")</span>
+                            <button type="button" id="chartModeToggle" class="market-chart-mode-toggle" aria-pressed="@canViewTechnicalChart.ToString().ToLowerInvariant()" aria-controls="technical-chart">
+                                <i class="fas fa-chart-line" aria-hidden="true"></i><span>@(canViewTechnicalChart ? "Live chart" : "Technical chart")</span>
                             </button>
                         }
                         <button type="button" id="marketExpandToggle" class="market-expand-toggle" aria-expanded="false" aria-controls="marketExpandRegion">
@@ -158,19 +173,23 @@
                     <div id="instrument-chart" class="instrument-chart" data-symbol="@Model.TradingViewSymbol" aria-label="@Model.Symbol market chart">
                         <p class="chart-fallback">Loading chart…</p>
                     </div>
-                    @if (Model.HasPineScript)
+                    @if (showTechnicalChart)
                     {
                         <div id="technical-chart" class="technical-chart" hidden aria-label="@Model.Symbol price structure chart">
-                            @if (!canViewMemberSections)
+                            @if (!canViewTechnicalChart)
                             {
                                 <div class="technical-chart-preview" aria-hidden="true"><svg viewBox="0 0 800 400" preserveAspectRatio="none"><path d="M0 80H800M0 160H800M0 240H800M0 320H800"/><path d="M0 310L35 280 60 305 90 230 120 250 150 215 175 245 210 180 245 220 280 165 320 185 360 110 405 170 450 130 490 150 530 80 575 110 620 70 665 95 710 40 755 65 800 25"/></svg></div>
                             }
                         </div>
-                        @if (!canViewMemberSections)
+                        @if (!canViewTechnicalChart)
                         {
                             <div id="technicalChartGate" class="chart-login-gate" hidden>
                                 <div class="beta-gate-card">
-                                    @if (Model.ViewLimitExceeded)
+                                    @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
+                                    {
+                                        <partial name="_GuestInstrumentGate" model="Model" />
+                                    }
+                                    else if (Model.ViewLimitExceeded)
                                     {
                                         <i class="fas fa-gauge-high" aria-hidden="true"></i>
                                         <h2>Daily instrument-view limit reached</h2>
@@ -190,13 +209,13 @@
                         }
                     }
                 </div>
-                @if (Model.HasPineScript && canViewMemberSections)
+                @if (showTechnicalChart && canViewTechnicalChart)
                 {
                     <div class="instrument-chart-attribution" id="instrumentChartAttribution" hidden><a href="https://velacharts.dev/" target="_blank" rel="noopener noreferrer">Vela</a></div>
                 }
             </div>
 
-    <section class="instrument-section price-intelligence-section" id="overviewSection" aria-labelledby="priceIntelligenceTitle">
+    <section class="instrument-section price-intelligence-section metered-research" id="overviewSection" aria-labelledby="priceIntelligenceTitle">
         <div class="lm-card-heading"><h2 id="priceIntelligenceTitle">Levels by typical move size</h2></div>
         @if (!Model.HasPriceStructureAnalysis)
         {
@@ -239,7 +258,11 @@
                 {
                     <div class="member-gate-overlay">
                         <div class="beta-gate-card limit-gate-card">
-                            @if (Model.ViewLimitExceeded)
+                            @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
+                            {
+                                <partial name="_GuestInstrumentGate" model="Model" />
+                            }
+                            else if (Model.ViewLimitExceeded)
                             {
                                 <i class="fas fa-gauge-high" aria-hidden="true"></i>
                                 <h3>Daily instrument-view limit reached</h3>
@@ -299,6 +322,12 @@
             {
                 <div class="member-gate-overlay">
                     <div class="beta-gate-card limit-gate-card">
+                        @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
+                        {
+                            <partial name="_GuestInstrumentGate" model="Model" />
+                        }
+                        else
+                        {
                         <i class="fas fa-gauge-high" aria-hidden="true"></i>
                         <h3>Daily instrument-view limit reached</h3>
                         <p>Due to heavy load, we limit access to five instruments per user every 24 hours for accounts not enrolled in the beta. Join the beta to request unlimited access.</p>
@@ -310,13 +339,14 @@
                         {
                             <button class="btn btn-primary beta-join-button" type="button">Join beta waitlist</button>
                         }
+                        }
                     </div>
                 </div>
             }
         </section>
     }
 
-    <section class="instrument-section price-patterns-section" id="pricePatternsSection" aria-labelledby="pricePatternsTitle">
+    <section class="instrument-section price-patterns-section metered-research" id="pricePatternsSection" aria-labelledby="pricePatternsTitle">
         <div class="compare-section-heading"><span class="compare-index">@((sectionNumber++).ToString("00"))</span><div><h2 id="pricePatternsTitle">Identified price patterns</h2><p>@Model.PatternPreview.TotalCount identified</p></div></div>
         @if (!Model.HasPineScript)
         {
@@ -377,7 +407,11 @@
                 {
                     <div class="member-gate-overlay">
                         <div class="beta-gate-card limit-gate-card">
-                            @if (Model.ViewLimitExceeded)
+                            @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
+                            {
+                                <partial name="_GuestInstrumentGate" model="Model" />
+                            }
+                            else if (Model.ViewLimitExceeded)
                             {
                                 <i class="fas fa-gauge-high" aria-hidden="true"></i>
                                 <h3>Daily instrument-view limit reached</h3>
@@ -431,7 +465,11 @@
                 @if (!Model.BetaEnabled)
                 {
                     <div class="beta-feature-overlay"><div class="beta-gate-card">
-                        @if (!isAuthenticated)
+                        @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
+                        {
+                            <partial name="_GuestInstrumentGate" model="Model" />
+                        }
+                        else if (!isAuthenticated)
                         {
                             <i class="fas fa-lock" aria-hidden="true"></i><h3>Sign in to request beta access</h3><p>Financial health insights are in a limited beta.</p><a class="btn btn-primary" href="/Account/signin?returnUrl=@returnUrl">Sign in</a>
                         }
@@ -466,7 +504,11 @@
                 @if (!Model.BetaEnabled)
                 {
                     <div class="beta-feature-overlay"><div class="beta-gate-card">
-                        @if (!isAuthenticated)
+                        @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
+                        {
+                            <partial name="_GuestInstrumentGate" model="Model" />
+                        }
+                        else if (!isAuthenticated)
                         {
                             <i class="fas fa-lock" aria-hidden="true"></i><h3>Sign in to request beta access</h3><p>Valuation tools are in a limited beta.</p><a class="btn btn-primary" href="/Account/signin?returnUrl=@returnUrl">Sign in</a>
                         }
@@ -507,7 +549,7 @@
     {
         <script type="application/json" id="availableFinancialPeriods">@Html.Raw(availablePeriodsJson)</script>
     }
-    @if (Model.HasPineScript)
+    @if (showTechnicalChart && canViewTechnicalChart)
     {
         <script src="/assets/xwaves/xwaves-chart.global.min.js" asp-append-version="true" defer></script>
         <script src="/assets/xwaves/xwaves-scripting.global.min.js" asp-append-version="true" defer></script>

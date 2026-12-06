@@ -428,7 +428,7 @@
         if (liveChart) liveChart.hidden = technicalMode;
         if (technicalChartHost) technicalChartHost.hidden = !technicalMode;
         if (technicalGate) technicalGate.hidden = !technicalMode || authenticated;
-        if (technicalControls) technicalControls.hidden = !technicalMode;
+        if (technicalControls) technicalControls.hidden = !technicalMode || !authenticated;
         const attribution = byId('instrumentChartAttribution');
         if (attribution) attribution.hidden = !technicalMode || !authenticated;
         if (!technicalMode || !authenticated) return;
@@ -453,7 +453,7 @@
     if (labelToggle) labelToggle.setAttribute('aria-pressed', 'false');
     // Signed-in users with a saved Pine structure start on the technical chart.
     // Labels are deliberately left disabled until the user opts in.
-    if (chartToggle && authenticated && technicalChartHost) void setTechnicalMode(true);
+    if (chartToggle && (authenticated || root.dataset.guestLimit === 'true') && technicalChartHost) void setTechnicalMode(true);
 
     const themeObserver = new MutationObserver(() => {
         if (velaChart && typeof velaChart.setTheme === 'function') {

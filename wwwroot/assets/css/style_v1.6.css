@@ -3087,3 +3087,9 @@ html.dark-mode { --icp-eyebrow:#FFC53D; }
 html.dark-mode .scanner-heading-brand .scanner-wordmark-light,html[data-theme="dark"] .scanner-heading-brand .scanner-wordmark-light {display:none;}
 html.dark-mode .scanner-heading-brand .scanner-wordmark-dark,html[data-theme="dark"] .scanner-heading-brand .scanner-wordmark-dark {display:block;}
 @media(max-width:480px){.scanner-heading-row{gap:10px;}.scanner-heading-brand{flex-basis:clamp(80px,25vw,110px);}}
+
+/* Monthly anonymous instrument access */
+.guest-instrument-limit.beta-gate-card{position:relative;max-width:none;width:100%;margin:16px 0 20px;text-align:left;align-items:flex-start;padding:20px;box-sizing:border-box;}
+.guest-instrument-limit.beta-gate-card h3{margin:4px 0 6px;}
+.guest-instrument-limit.beta-gate-card p{max-width:65ch;margin:0 0 12px;}
+.icp-home .hero-sketch .market-overview-compact .chart-container{margin-top:8px;}

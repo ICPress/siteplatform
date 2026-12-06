@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using siteplatform.Services;
 using siteplatform.Models;
 using System.Net;
-using SimpleMvcSitemap;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,7 +19,8 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
-builder.Services.AddSingleton<ISitemapProvider, SitemapProvider>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient("Sitemap", client => client.Timeout = TimeSpan.FromSeconds(60));
 
 // Bind ServerSettings from appsettings.json
 builder.Services.Configure<ServerSettings>(
@@ -28,6 +29,7 @@ builder.Services.Configure<ServerSettings>(
 builder.Services.AddSingleton(sp =>
     sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<ServerSettings>>().Value);
 
+builder.Services.AddSingleton<GuestAccessService>();
 builder.Services.AddHttpClient<PlatformApi>(client => client.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
@@ -90,6 +92,22 @@ if (serverSettings != null)
 }
 
 var app = builder.Build();
+
+// Never accept X-Forwarded-For from arbitrary clients. Configure the immediate
+// reverse proxy's address explicitly; direct deployments need no forwarding.
+if (serverSettings?.GuestTrustedProxies.Length > 0)
+{
+    var forwarded = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1
+    };
+    forwarded.KnownProxies.Clear();
+    forwarded.KnownIPNetworks.Clear();
+    foreach (var address in serverSettings.GuestTrustedProxies)
+        forwarded.KnownProxies.Add(IPAddress.Parse(address));
+    app.UseForwardedHeaders(forwarded);
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

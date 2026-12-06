@@ -1,0 +1,16 @@
+@model InstrumentModel
+@{
+    var returnUrl = Uri.EscapeDataString(Context.Request.Path.Value ?? "/");
+}
+<i class="fas fa-lock" aria-hidden="true"></i>
+@if (Model.GuestLimitExceeded)
+{
+    <h3>Monthly free instrument limit reached</h3>
+    <p>You have reached your limit of 5 free instruments this month as an unregistered visitor. Sign in or create an account to view more instruments.</p>
+}
+else
+{
+    <h3>Instrument access temporarily unavailable</h3>
+    <p>We could not verify your free instrument allowance. Please try again or sign in to continue.</p>
+}
+<a class="btn btn-primary" href="/Account/signin?returnUrl=@returnUrl">Sign in</a>

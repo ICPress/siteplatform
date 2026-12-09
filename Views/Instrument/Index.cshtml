@@ -7,7 +7,7 @@
     var canViewMemberSections = (isAuthenticated || Model.GuestResearchAllowed) && !Model.ViewLimitExceeded;
     var canViewTechnicalChart = canViewMemberSections && !Model.IsVerifiedCrawler;
     var showTechnicalChart = Model.HasPineScript && !Model.IsVerifiedCrawler;
-    var listingPath = "/instrument/" + Uri.EscapeDataString(Model.CountryCode) + "/" + Uri.EscapeDataString(Model.Exchange) + "/" + Uri.EscapeDataString(Model.Symbol);
+    var listingPath = (Model.IsArchived ? "/archived/instrument/" : "/instrument/") + Uri.EscapeDataString(Model.CountryCode) + "/" + Uri.EscapeDataString(Model.Exchange) + "/" + Uri.EscapeDataString(Model.Symbol);
     var hasLabels = Model.HasPineScript && Model.HasPineLabels;
     var returnUrl = Uri.EscapeDataString(Context.Request.Path.Value ?? "/");
     var currentYear = DateTime.UtcNow.Year;
@@ -49,6 +49,9 @@
     }
     var levelJson = JsonSerializer.Serialize(levelItems, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 }
+@section Styles {
+    <link rel="stylesheet" href="/assets/css/instrument-compare.css" asp-append-version="true" />
+}
 @section MetaTags {
     @* The research is metered, not a crawler-only substitute for human content. *@
     <script type="application/ld+json">@Html.Raw(JsonSerializer.Serialize(new Dictionary<string, object> {
@@ -70,6 +73,32 @@
         </nav>
         <div class="instrument-header-title">
             <span class="instrument-category-badge">@(Model.HasSecFilings ? "Company research" : "Instrument research")</span>
+            @if(Model.IsArchived)
+            {
+                <aside class="instrument-archive-banner" role="status" aria-labelledby="archiveNoticeTitle">
+                    <svg class="archive-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10.3 3.6a2 2 0 0 1 3.4 0l8 13.8a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3z"/><path d="M12 8v5" stroke-linecap="round"/><circle cx="12" cy="16.5" r=".8" fill="currentColor" stroke="none"/></svg>
+                    <div class="archive-copy">
+                        <h2 class="archive-title" id="archiveNoticeTitle">This company is archived</h2>
+                        @if(Model.IsMerger)
+                        {
+                            <p>This company has been archived following a merger or acquisition.
+                            @if(!string.IsNullOrEmpty(Model.SuccessorRoute)){<a href="/instrument/@Model.SuccessorRoute">View @Model.Redirect, the company following the merger.</a>}
+                            else{<span>Its historical financial reports and price data remain available here.</span>}</p>
+                        }
+                        else if(Model.IsRename)
+                        {
+                            <p>This company now trades under a different ticker symbol.
+                            @if(!string.IsNullOrEmpty(Model.SuccessorRoute)){<a href="/instrument/@Model.SuccessorRoute">View the company under its current ticker, @Model.Redirect.</a>}
+                            else{<span>You can still explore its historical financial reports and price data here.</span>}</p>
+                        }
+                        else
+                        {
+                            <p>This company is no longer listed. You can still explore its historical financial reports and price data here.</p>
+                        }
+                        @if(Model.EffectiveDate.HasValue){<time class="archive-date" datetime="@Model.EffectiveDate.Value.ToString("yyyy-MM-dd")">Archived on @Model.EffectiveDate.Value.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)</time>}
+                    </div>
+                </aside>
+            }
             <h1 class="instrument-title">@Model.Name <span>(@Model.Symbol)</span></h1>
         </div>
         <div class="instrument-meta-row">
@@ -89,7 +118,7 @@
             <div class="instrument-meta-stats" aria-label="Instrument metadata">
                 @if (Model.PatternPreview.TotalCount > 0)
                 {
-                    <a class="identified-patterns-summary" href="#pricePatternsSection" aria-label="@Model.PatternPreview.TotalCount identified price patterns. View price patterns section.">
+                    <a class="identified-patterns-summary" href="#pricePatternsSection" aria-label="@Model.PatternPreview.TotalCount identified price patterns. View overview section.">
                         <span>@Model.PatternPreview.TotalCount identified patterns</span>
                         <span class="identified-patterns-icons" aria-hidden="true">
                             @foreach (var pattern in Model.PatternPreview.Patterns.Take(6))
@@ -126,8 +155,8 @@
     <nav class="research-section-tabs" aria-label="Research sections">
         <a href="#marketExpandRegion" aria-current="location">Market context</a>
         @if (Model.ShowResearchPack) { <a href="#aiResearchTitle">Research pack</a> }
-        <a href="#pricePatternsSection">Price patterns</a>
-        @if (Model.HasSecFilings) { <a href="#financialHealthTitle">Financial health</a><a href="#valuationTitle">Valuation</a> }
+        <a href="#pricePatternsSection">Overview</a>
+        @if (Model.HasSecFilings) { <a href="#financialHealthSection">Health vs peers</a><a href="#valuationTitle">Fundamental value</a> }
     </nav>
 
     <div class="instrument-dashboard-content">
@@ -136,7 +165,7 @@
         <aside class="guest-instrument-limit beta-gate-card" role="status"><partial name="_GuestInstrumentGate" model="Model" /></aside>
     }
     <section id="marketExpandRegion" class="dashboard-hero instrument-section-panel" aria-labelledby="marketSectionTitle">
-        <div class="compare-section-heading"><span class="compare-index">01</span><div><h2 id="marketSectionTitle">Market context</h2><p>Review price action, technical levels and options positioning. Descriptive only, not a forecast or a trade suggestion.</p></div></div>
+        <div class="compare-section-heading"><span class="compare-index">01</span><div><h2 id="marketSectionTitle">Market context</h2><p>Review price action, technical levels and options positioning.</p></div></div>
         <div class="instrument-market-layout compare-market-grid">
             <div class="market-chart-panel">
                 <div class="market-panel-head">
@@ -290,7 +319,7 @@
             <div class="@(Model.ViewLimitExceeded ? "member-gated-content is-locked" : "")">
                 <div class="compare-section-heading"><span class="compare-index">@((sectionNumber++).ToString("00"))</span><div><h2 id="aiResearchTitle">AI-Ready Research Pack</h2></div></div>
                 <div class="ai-research-summary">
-                    <p>Use this research pack to explore @Model.Symbol’s financial metrics, technical levels and metric definitions with an AI assistant or in your own analysis.</p>
+                    <p>Use this research pack to explore @Model.Symbol’s available financial data@(Model.HasFundamentalModels ? ", fundamental models and their assumptions" : "") and technical levels with an AI assistant or in your own analysis.</p>
                     @if (Model.ViewLimitExceeded)
                     {
                         <button class="ai-pack-download" type="button" disabled aria-disabled="true"><span>Download</span><i class="fas fa-download" aria-hidden="true"></i></button>
@@ -306,6 +335,10 @@
                         @if (Model.HasSecFilings)
                         {
                             <li>Financial metrics</li>
+                        }
+                        @if (Model.HasFundamentalModels)
+                        {
+                            <li>Fundamental models</li>
                         }
                         @if (Model.HasPriceStructureAnalysis)
                         {
@@ -347,7 +380,15 @@
     }
 
     <section class="instrument-section price-patterns-section metered-research" id="pricePatternsSection" aria-labelledby="pricePatternsTitle">
-        <div class="compare-section-heading"><span class="compare-index">@((sectionNumber++).ToString("00"))</span><div><h2 id="pricePatternsTitle">Identified price patterns</h2><p>@Model.PatternPreview.TotalCount identified</p></div></div>
+        <div class="compare-section-heading"><span class="compare-index">@((sectionNumber++).ToString("00"))</span><div><h2 id="pricePatternsTitle">Overview</h2><p>Financial position and price-pattern context</p></div></div>
+        <div class="instrument-overview-grid">
+            <div class="instrument-overview-summary" id="instrumentOverviewSummary" aria-live="polite">
+                <span class="overview-kicker">Financial position vs peers</span>
+                <p id="overview-verdict">@(!Model.HasSecFilings ? "Financial peer metrics are not available for this instrument." : canViewMemberSections ? "Loading financial comparison…" : "A financial comparison is available with instrument research access.")</p>
+                <div id="overview-chips" class="overview-chips"></div>
+                <p id="overview-sector" class="overview-sector"></p>
+            </div>
+            <div class="instrument-overview-patterns">
         @if (!Model.HasPineScript)
         {
             <p class="research-analysis-pending" role="status"><i class="fas fa-clock" aria-hidden="true"></i> Price structure analysis is ongoing for @Model.Symbol. Please check back in a few days for updated price intelligence.</p>
@@ -432,102 +473,33 @@
             </div>
         }
         <a class="pattern-section-link" href="/scanner/price_patterns">Find more instruments based on price patterns here <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            </div>
+        </div>
     </section>
 
     @if (Model.HasSecFilings)
     {
-        <div class="beta-feature-grid">
-            <section class="instrument-section beta-feature-shell @(Model.BetaEnabled ? "beta-enabled" : "")" aria-labelledby="financialHealthTitle">
-                <div class="member-gated-content @(Model.BetaEnabled ? "" : "is-locked")">
-                    <div class="compare-section-heading"><span class="compare-index">@((sectionNumber++).ToString("00"))</span><div><h2 id="financialHealthTitle">Financial health</h2></div></div>
-                    @if (Model.BetaEnabled)
-                    {
-                        <div class="financial-period-controls">
-                            <label for="financialYearSelect">Fiscal year</label>
-                            <select id="financialYearSelect">
-                                <option value="" selected>Trailing 12 months</option>
-                                @foreach (var year in availableYears)
-                                {
-                                    <option value="@year">@year</option>
-                                }
-                            </select>
-                            <label for="financialQuarterSelect">Period</label>
-                            <select id="financialQuarterSelect"><option value="">All periods</option></select>
-                        </div>
-                        <div id="financialMetricsOutput" class="financial-metrics-output"><p>Loading financial metrics…</p></div>
-                    }
-                    else
-                    {
-                        <div class="beta-metric-placeholder"><span>Revenue</span><strong>••••••</strong><span>Profitability</span><strong>••••••</strong><span>Cash flow</span><strong>••••••</strong><span>Capital structure</span><strong>••••••</strong></div>
-                        <div class="period-availability"><span>Available reporting years</span>@string.Join(", ", Model.AvailablePeriods.Years)</div>
-                    }
+        @if (canViewMemberSections)
+        {
+            <div class="instrument-compare" data-peer-dashboard>
+                @{ ViewData["HealthSectionNumber"] = (sectionNumber++).ToString("00"); }
+                <partial name="_PeerHealth" model="Model" />
+                @{ ViewData["ValuationSectionNumber"] = (sectionNumber++).ToString("00"); }
+                <partial name="_PeerValuation" model="Model" />
+            </div>
+        }
+        else
+        {
+            <section class="instrument-section" id="financialHealthSection" aria-labelledby="financialHealthTitle">
+                <div class="compare-section-heading"><span class="compare-index">@((sectionNumber++).ToString("00"))</span><div><h2 id="financialHealthTitle">Financial health vs peers</h2></div></div>
+                <div class="beta-gate-card">
+                    @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable){<partial name="_GuestInstrumentGate" model="Model" />}
+                    else if(Model.ViewLimitExceeded){<h3>Instrument-view limit reached</h3><p>Your peer comparison will be available when your instrument allowance renews.</p>}
+                    else{<a class="btn btn-primary" href="/Account/signin?returnUrl=@returnUrl">Sign in to compare peers</a>}
                 </div>
-                @if (!Model.BetaEnabled)
-                {
-                    <div class="beta-feature-overlay"><div class="beta-gate-card">
-                        @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
-                        {
-                            <partial name="_GuestInstrumentGate" model="Model" />
-                        }
-                        else if (!isAuthenticated)
-                        {
-                            <i class="fas fa-lock" aria-hidden="true"></i><h3>Sign in to request beta access</h3><p>Financial health insights are in a limited beta.</p><a class="btn btn-primary" href="/Account/signin?returnUrl=@returnUrl">Sign in</a>
-                        }
-                        else if (Model.BetaJoined)
-                        {
-                            <i class="fas fa-check-circle" aria-hidden="true"></i><h3>You’re on the beta waiting list</h3><p>We’ll contact you when financial health access is available.</p>
-                        }
-                        else
-                        {
-                            <i class="fas fa-lock" aria-hidden="true"></i><h3>Join the financial health beta</h3><p>By joining, you agree that ICPress may contact you about beta access and related research features.</p><button class="btn btn-primary beta-join-button" type="button">Join beta waitlist</button>
-                        }
-                    </div></div>
-                }
-                else
-                {
-                    <div class="beta-enabled-note"><i class="fas fa-unlock" aria-hidden="true"></i> Beta access enabled for this account.</div>
-                }
             </section>
-            <section class="instrument-section beta-feature-shell @(Model.BetaEnabled ? "beta-enabled" : "")" aria-labelledby="valuationTitle">
-                <div class="member-gated-content @(Model.BetaEnabled ? "" : "is-locked")">
-                    <div class="compare-section-heading"><span class="compare-index">@((sectionNumber++).ToString("00"))</span><div><h2 id="valuationTitle">Valuation</h2></div></div>
-                    @if (Model.BetaEnabled)
-                    {
-                        <p class="financial-empty">Beta access is enabled. Valuation model output is not yet available for this instrument.</p>
-                    }
-                    else
-                    {
-                        <div class="beta-valuation-placeholder"><div><span>Midpoint fair value</span><strong>••••••</strong></div><div><span>Cash Flow DCF</span><strong>••••••</strong></div><div><span>Revenue unit economics</span><strong>••••••</strong></div></div>
-                    }
-                    <div class="period-availability">Reporting periods: @Model.AvailablePeriods.Quarters.Sum(x => x.AvailableQuarters.Length) quarters available</div>
-                </div>
-                @if (!Model.BetaEnabled)
-                {
-                    <div class="beta-feature-overlay"><div class="beta-gate-card">
-                        @if (Model.GuestLimitExceeded || Model.GuestAccessUnavailable)
-                        {
-                            <partial name="_GuestInstrumentGate" model="Model" />
-                        }
-                        else if (!isAuthenticated)
-                        {
-                            <i class="fas fa-lock" aria-hidden="true"></i><h3>Sign in to request beta access</h3><p>Valuation tools are in a limited beta.</p><a class="btn btn-primary" href="/Account/signin?returnUrl=@returnUrl">Sign in</a>
-                        }
-                        else if (Model.BetaJoined)
-                        {
-                            <i class="fas fa-check-circle" aria-hidden="true"></i><h3>You’re on the beta waiting list</h3><p>We’ll contact you when valuation access is available.</p>
-                        }
-                        else
-                        {
-                            <i class="fas fa-lock" aria-hidden="true"></i><h3>Join the valuation beta</h3><p>By joining, you agree that ICPress may contact you about beta access and related research features.</p><button class="btn btn-primary beta-join-button" type="button">Join beta waitlist</button>
-                        }
-                    </div></div>
-                }
-                else
-                {
-                    <div class="beta-enabled-note"><i class="fas fa-unlock" aria-hidden="true"></i> Beta access enabled for this account.</div>
-                }
-            </section>
-        </div>
+            <section class="instrument-section" id="valuationTitle" aria-labelledby="fundamentalValueLockedTitle"><div class="compare-section-heading"><span class="compare-index">@((sectionNumber++).ToString("00"))</span><div><h2 id="fundamentalValueLockedTitle">Fundamental value per share</h2></div></div></section>
+        }
     }
     @if (isAuthenticated)
     {
@@ -541,6 +513,12 @@
 </section>
 
 @section Scripts {
+    @if (Model.HasSecFilings && canViewMemberSections)
+    {
+        <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'global'},startup:{typeset:false}};</script>
+        <script src="/assets/vendor/mathjax/tex-svg.js" defer></script>
+        <script src="/assets/js/peer-valuation.js" asp-append-version="true" defer></script>
+    }
     @if (Model.HasPriceStructureAnalysis)
     {
         <script type="application/json" id="researchLevelsData">@Html.Raw(levelJson)</script>

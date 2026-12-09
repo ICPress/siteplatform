@@ -9,7 +9,7 @@
         el.textContent = /^[A-Z]{2}$/.test(code) ? [...code].map(c => String.fromCodePoint(127397 + c.charCodeAt(0))).join('') : '🌐';
         return el;
     };
-    const url = item => '/instrument/' + [item.countryCode, item.exchange, item.symbol].map(encodeURIComponent).join('/');
+    const url = item => (item.isArchived ? '/archived/instrument/' : '/instrument/') + [item.countryCode, item.exchange, item.symbol].map(encodeURIComponent).join('/');
 
     // Accessible, debounced autocomplete. Sequence IDs discard every stale response, including during debounce.
     for (const input of document.querySelectorAll('.instrument-search input[role=combobox]')) {
@@ -46,6 +46,7 @@
                         row.setAttribute('role', 'option'); row.setAttribute('aria-selected', 'false');
                         const copy = text('span', '', 'instrument-result-text');
                         copy.append(text('strong', item.name), text('small', `${item.symbol} · ${item.exchange} · ${item.type}`));
+                        if(item.isArchived)copy.append(text("span","Archived","instrument-archived-tag"));
                         row.append(flag(item.countryCode), copy); row.addEventListener('mousedown', e => e.preventDefault());
                         row.addEventListener('click', () => choose(i)); results.append(row);
                     });

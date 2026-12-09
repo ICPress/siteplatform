@@ -8,12 +8,15 @@ using System.Text;
 using System.Text.Json;
 using System.Globalization;
 using Platform.Instruments;
+using Platform.Valuation;
 
 namespace siteplatform.Controllers;
 
 [Route("instrument")]
+[Route("archived/instrument")]
 public class InstrumentController(PlatformApi api, IWebHostEnvironment environment, GuestAccessService guestAccess) : Controller
 {
+    private string ApiPrefix => Request.Path.StartsWithSegments("/archived") ? "archived/" : "";
     private string? Token => User.FindFirstValue("api_token");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -31,6 +34,31 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         return View(model);
     }
 
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    [HttpGet("{country}/{exchange}/{symbol}/valuation")]
+    public async Task<IActionResult> Valuation(string country, string exchange, string symbol,
+        long? reportId = null, CancellationToken cancellationToken = default)
+    {
+        var guest = User.Identity?.IsAuthenticated == true ? null : await guestAccess.GetAsync(HttpContext);
+        if (User.Identity?.IsAuthenticated != true && (guest == null || guest.IsCrawler)) return Unauthorized();
+        var path = $"{ApiPrefix}Instrument/valuation/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}";
+        if (reportId.HasValue) path += "?reportId=" + reportId.Value;
+        using var response = await api.SendAsync(HttpMethod.Get, path, token: Token, guestTicket: guest?.Ticket);
+        return new ContentResult { StatusCode = (int)response.StatusCode,
+            Content = await response.Content.ReadAsStringAsync(cancellationToken), ContentType = "application/json" };
+    }
+
+    [AllowAnonymous]
+    [HttpPost("{country}/{exchange}/{symbol}/valuation/scenario")]
+    public async Task<IActionResult> ValuationScenario(string country,string exchange,string symbol,[FromBody]System.Text.Json.JsonElement body,CancellationToken cancellationToken)
+    {
+        var guest=User.Identity?.IsAuthenticated==true?null:await guestAccess.GetAsync(HttpContext);
+        if(User.Identity?.IsAuthenticated!=true&&(guest==null||guest.IsCrawler))return Unauthorized();
+        using var response=await api.SendAsync(HttpMethod.Post,$"{ApiPrefix}Instrument/valuation/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}/scenario",body,token:Token,guestTicket:guest?.Ticket);
+        return new ContentResult{StatusCode=(int)response.StatusCode,Content=await response.Content.ReadAsStringAsync(cancellationToken),ContentType="application/json"};
+    }
+
     [HttpGet("search")]
     public Task<IActionResult> Search(string? q) => Proxy("Instrument/search?q=" + Uri.EscapeDataString(q ?? ""));
 
@@ -46,7 +74,7 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         if (quarter.HasValue) query.Add("quarter=" + quarter.Value);
         var suffix = query.Count == 0 ? "" : "?" + string.Join("&", query);
         using var response = await api.SendAsync(HttpMethod.Get,
-            $"Instrument/fundamentals/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}{suffix}",
+            $"{ApiPrefix}Instrument/fundamentals/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}{suffix}",
             token: Token);
         return new ContentResult
         {
@@ -70,7 +98,7 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         var query = $"?timeframe={Uri.EscapeDataString(timeframe)}&limit={limit}" +
             (string.IsNullOrWhiteSpace(before) ? "" : "&before=" + Uri.EscapeDataString(before));
         using var response = await api.SendAsync(HttpMethod.Get,
-            $"Market/bars/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}{query}", token: Token, guestTicket: guest?.Ticket);
+            $"{ApiPrefix}Market/bars/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}{query}", token: Token, guestTicket: guest?.Ticket);
         return new ContentResult
         {
             StatusCode = (int)response.StatusCode,
@@ -88,7 +116,7 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         if (User.Identity?.IsAuthenticated == true ? string.IsNullOrWhiteSpace(Token) : guest == null || guest.IsCrawler)
             return Unauthorized();
         using var response = await api.SendAsync(HttpMethod.Get,
-            $"Instrument/pine-scripts/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}", token: Token, guestTicket: guest?.Ticket);
+            $"{ApiPrefix}Instrument/pine-scripts/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}", token: Token, guestTicket: guest?.Ticket);
         return new ContentResult
         {
             StatusCode = (int)response.StatusCode,
@@ -120,16 +148,16 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         CancellationToken cancellationToken)
     {
         var key = $"{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}";
-        var access = await GetApiAsync<InstrumentViewAccessModel>($"Instrument/view-access/{key}", Token);
+        var access = await GetApiAsync<InstrumentViewAccessModel>($"{ApiPrefix}Instrument/view-access/{key}", Token);
         if (access == null) return StatusCode(503, "Instrument access could not be verified.");
         if (!access.Found) return Unauthorized();
         if (!access.Allowed)
             return StatusCode(429, "Due to heavy load, access is limited to five instruments per user every 24 hours for accounts not enrolled in the beta. Join the beta waitlist to request unlimited access.");
-        var instrument = await GetApiAsync<InstrumentModel>($"Instrument/{key}");
+        var instrument = await GetApiAsync<InstrumentModel>($"{ApiPrefix}Instrument/{key}");
         if (instrument == null) return NotFound();
-        var levels = await GetApiAsync<List<InstrumentLevelModel>>($"Instrument/pivots/{key}", Token);
-        var gex = await GetApiAsync<List<InstrumentGexModel>>($"Instrument/gex/{key}", Token);
-        var structure = await GetApiAsync<PineStatusModel>($"Instrument/pine-status/{key}");
+        var levels = await GetApiAsync<List<InstrumentLevelModel>>($"{ApiPrefix}Instrument/pivots/{key}", Token);
+        var gex = await GetApiAsync<List<InstrumentGexModel>>($"{ApiPrefix}Instrument/gex/{key}", Token);
+        var structure = await GetApiAsync<PineStatusModel>($"{ApiPrefix}Instrument/pine-status/{key}");
         if (levels == null || gex == null || structure == null)
             return StatusCode(503, "Research data is temporarily unavailable.");
         // Match the public dashboard: a non-filing instrument requires both a
@@ -140,8 +168,18 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         FinancialMetricsResponse? fundamentals = null;
         if (instrument.HasSecFilings)
         {
-            fundamentals = await GetApiAsync<FinancialMetricsResponse>($"Instrument/fundamentals/{key}", Token);
+            fundamentals = await GetApiAsync<FinancialMetricsResponse>($"{ApiPrefix}Instrument/fundamentals/{key}", Token);
             if (fundamentals == null) return StatusCode(503, "Financial metrics are temporarily unavailable.");
+        }
+
+        var modelAvailability=await GetApiAsync<FundamentalModelAvailability>($"{ApiPrefix}Instrument/valuation/{key}/fundamental-model-availability",Token);
+        if(modelAvailability is null)return StatusCode(503,"Research model availability could not be verified.");
+        string? modelTsv=null;
+        if(modelAvailability.Available)
+        {
+            using var modelResponse=await api.SendAsync(HttpMethod.Get,$"{ApiPrefix}Instrument/valuation/{key}/fundamental-model",token:Token);
+            if(!modelResponse.IsSuccessStatusCode)return StatusCode(503,"The fundamental model export is temporarily unavailable.");
+            modelTsv=await modelResponse.Content.ReadAsStringAsync(cancellationToken);
         }
 
         static string DecimalText(decimal? n) => n.HasValue
@@ -189,6 +227,7 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         await using var output = new MemoryStream();
         using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
         {
+            if(modelTsv is not null)await AddTextEntryAsync(archive,"fundamental_model.tsv",modelTsv,cancellationToken);
             if (instrument.HasSecFilings)
             {
                 var guidePath = Path.Combine(environment.ContentRootPath, "ResearchPack", "SEC_FINANCIAL_METRICS_CALCULATION_GUIDE.md");
@@ -236,7 +275,7 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
 
     private async Task<InstrumentModel?> LoadDashboardModel(string country, string exchange, string symbol)
     {
-        var path = $"Instrument/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}";
+        var path = $"{ApiPrefix}Instrument/{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}";
         var model = await GetApiAsync<InstrumentModel>(path);
         if (model == null) return null;
         if (string.IsNullOrWhiteSpace(model.TradingViewSymbol))
@@ -245,15 +284,15 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         var key = $"{Uri.EscapeDataString(country)}/{Uri.EscapeDataString(exchange)}/{Uri.EscapeDataString(symbol)}";
         var isAuthenticated = User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(Token);
         var guest = User.Identity?.IsAuthenticated == true ? null : await guestAccess.GetAsync(HttpContext);
-        var previewQuery = "Instrument/pattern?country=" + Uri.EscapeDataString(country) +
+        var previewQuery = ApiPrefix + "Instrument/pattern?country=" + Uri.EscapeDataString(country) +
             "&market=" + Uri.EscapeDataString(exchange) + "&symbol=" + Uri.EscapeDataString(symbol) + "&preview=true";
 
-        var snapshotTask = GetApiAsync<InstrumentSnapshotModel>($"Instrument/snapshot/{key}");
-        var rocTask = GetApiAsync<InstrumentRocModel>($"Instrument/roc/{key}");
-        var pineStatusTask = GetApiAsync<PineStatusModel>($"Instrument/pine-status/{key}");
+        var snapshotTask = GetApiAsync<InstrumentSnapshotModel>($"{ApiPrefix}Instrument/snapshot/{key}");
+        var rocTask = GetApiAsync<InstrumentRocModel>($"{ApiPrefix}Instrument/roc/{key}");
+        var pineStatusTask = GetApiAsync<PineStatusModel>($"{ApiPrefix}Instrument/pine-status/{key}");
         var patternPreviewTask = GetApiAsync<InstrumentPatternSummaryModel>(previewQuery);
         var accessTask = isAuthenticated || guest != null
-            ? GetApiAsync<InstrumentViewAccessModel>($"Instrument/view-access/{key}", Token, guest?.Ticket)
+            ? GetApiAsync<InstrumentViewAccessModel>($"{ApiPrefix}Instrument/view-access/{key}", Token, guest?.Ticket)
             : Task.FromResult<InstrumentViewAccessModel?>(null);
         var betaStatusTask = isAuthenticated
             ? GetApiAsync<BetaWaitlistStatusModel>("Instrument/beta-waitlist/status", Token)
@@ -290,23 +329,25 @@ public class InstrumentController(PlatformApi api, IWebHostEnvironment environme
         if (!model.ViewLimitExceeded && (isAuthenticated || model.GuestResearchAllowed))
         {
             var apiToken = isAuthenticated ? Token : null;
+            var fundamentalAvailabilityTask=GetApiAsync<FundamentalModelAvailability>($"{ApiPrefix}Instrument/valuation/{key}/fundamental-model-availability",apiToken,guest?.Ticket);
             var pivotTask = isAuthenticated || model.GuestResearchAllowed
-                ? GetApiAsync<List<InstrumentLevelModel>>($"Instrument/pivots/{key}", apiToken, guest?.Ticket)
+                ? GetApiAsync<List<InstrumentLevelModel>>($"{ApiPrefix}Instrument/pivots/{key}", apiToken, guest?.Ticket)
                 : Task.FromResult<List<InstrumentLevelModel>?>(null);
             var gexTask = isAuthenticated || model.GuestResearchAllowed
-                ? GetApiAsync<List<InstrumentGexModel>>($"Instrument/gex/{key}", apiToken, guest?.Ticket)
+                ? GetApiAsync<List<InstrumentGexModel>>($"{ApiPrefix}Instrument/gex/{key}", apiToken, guest?.Ticket)
                 : Task.FromResult<List<InstrumentGexModel>?>(null);
             var periodsTask = isAuthenticated && model.HasSecFilings
-                ? GetApiAsync<AvailablePeriodsModel>($"Instrument/periods/{key}", apiToken)
+                ? GetApiAsync<AvailablePeriodsModel>($"{ApiPrefix}Instrument/periods/{key}", apiToken)
                 : Task.FromResult<AvailablePeriodsModel?>(new AvailablePeriodsModel());
             var patternDetailsTask = isAuthenticated || model.GuestResearchAllowed
                 ? GetApiAsync<InstrumentPatternSummaryModel>(previewQuery.Replace("&preview=true", ""), apiToken, guest?.Ticket)
                 : Task.FromResult<InstrumentPatternSummaryModel?>(null);
             var scriptsTask = isAuthenticated && model.HasPineScript
-                ? GetApiAsync<PineScriptsModel>($"Instrument/pine-scripts/{key}", Token)
+                ? GetApiAsync<PineScriptsModel>($"{ApiPrefix}Instrument/pine-scripts/{key}", Token)
                 : Task.FromResult<PineScriptsModel?>(null);
 
-            await Task.WhenAll(pivotTask, gexTask, periodsTask, patternDetailsTask, scriptsTask);
+            await Task.WhenAll(pivotTask, gexTask, periodsTask, patternDetailsTask, scriptsTask,fundamentalAvailabilityTask);
+            model.HasFundamentalModels=fundamentalAvailabilityTask.Result?.Available==true;
             model.PivotLevels = pivotTask.Result ?? [];
             model.FutureGex = gexTask.Result ?? [];
             model.HasFutureGex = model.HasFutureGex || model.FutureGex.Count > 0;

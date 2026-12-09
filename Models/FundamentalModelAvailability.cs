@@ -1,0 +1,1 @@
+public record FundamentalModelAvailability(bool Available);

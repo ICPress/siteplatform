@@ -1,0 +1,21 @@
+@model InstrumentModel
+<section class="section peer-health-section" id="financialHealthSection" aria-labelledby="financialHealthTitle">
+    <div class="wrap">
+        <div class="section-head">
+            <div><span class="idx" aria-hidden="true">@ViewData["HealthSectionNumber"]</span><h2 id="financialHealthTitle">Financial health vs peers</h2><p id="ph-description">Reported ratios compared with the closest companies in this instrument’s peer group.</p></div>
+            <div class="section-meta"><label for="ph-period">Reporting period<select id="ph-period" aria-label="Financial health reporting period" disabled><option>Loading periods…</option></select></label><button class="btn btn-ghost btn-sm" type="button" data-explain="peers">Why these peers?</button></div>
+        </div>
+        <p id="ph-status" class="pv-state" role="status" aria-live="polite">Loading comparable ratios…</p>
+        <div id="ph-content" hidden>
+            <div class="legend" id="ph-legend" aria-label="Company markers"></div>
+            <div class="summary-grid" id="ph-summary"></div>
+            <div class="card dist"><div><div class="dist-title">@Model.Symbol on the sector scale</div><div class="dist-sub">Sector bands use configured thresholds. Peer markers show each company’s reported ratio.</div></div><div class="dist-bars" id="ph-distribution"></div></div>
+            <div id="ph-groups"></div>
+            <div class="health-table">
+                <div class="group-head"><h3>All comparable ratios</h3><span class="muted">The peer average excludes @Model.Symbol</span></div>
+                <div class="card table-card"><div class="table-scroll"><table class="data" id="ph-table"><caption id="ph-table-caption"></caption><thead id="ph-table-head"></thead><tbody id="ph-table-body"></tbody></table></div></div>
+            </div>
+            <p class="health-note" id="ph-period-note"></p>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,46 @@
+@model InstrumentModel
+@{
+    var valuationPath = (Model.IsArchived ? "/archived/instrument/" : "/instrument/") + Uri.EscapeDataString(Model.CountryCode) + "/" + Uri.EscapeDataString(Model.Exchange) + "/" + Uri.EscapeDataString(Model.Symbol) + "/valuation";
+}
+<section class="section fundamental-value-section pv" id="valuationTitle" data-url="@valuationPath" aria-labelledby="pv-title">
+    <div class="wrap">
+        <div class="section-head">
+            <div><span class="idx" aria-hidden="true">@ViewData["ValuationSectionNumber"]</span><h2 id="pv-title">Fundamental value per share</h2><p>Two fundamental models, averaged. Explore the calculations and adjust the assumptions below.</p></div>
+            <div class="section-meta"><label for="pv-period">Reporting period<select id="pv-period" aria-label="Valuation reporting period" disabled><option>Loading periods…</option></select></label><label for="pv-compare">Compare with<select id="pv-compare" aria-label="Comparison reporting period" disabled><option value="">None</option></select></label></div>
+        </div>
+        <p id="pv-status" class="pv-state" role="status" aria-live="polite">Loading valuation…</p>
+        <div id="pv-content" hidden>
+            <div class="fv-grid" aria-live="polite">
+                <div class="card fv-main">
+                    <div class="stamp period-stamp" id="pv-stamp"></div>
+                    <div class="fv-label">Calculated fair value · USD / share</div>
+                    <div class="fv-value num" id="pv-fair">—</div>
+                    <div class="fv-range" id="pv-range"></div>
+                    <p class="fv-gap" id="pv-change"></p>
+                    <div class="pvf" id="pv-range-track" aria-hidden="true"></div><div class="pvf-legend"><span id="pv-range-min"></span><span id="pv-range-max"></span></div>
+                    <p class="basis" id="pv-basis"></p>
+                </div>
+                <div class="card fv-side">
+                    <h3>The two models</h3>
+                    <div class="model-row"><div class="nm"><div class="model-name-line"><span id="pv-cash-name">Fundamental model</span><button class="pv-help" data-explain="cash" type="button" aria-label="Explain the fundamental model">?</button></div><small id="pv-cash-description"></small></div><div class="v num" id="pv-cash">—</div></div>
+                    <div class="model-row"><div class="nm"><div class="model-name-line"><span id="pv-econ-name">Operating / unit model</span><button class="pv-help" data-explain="economics" type="button" aria-label="Explain the operating and unit model">?</button></div><small id="pv-econ-description"></small></div><div class="v num" id="pv-economics">—</div></div>
+                    <div class="required-return"><span>Required return <button class="pv-help" data-explain="rate" type="button" aria-label="Explain required return">?</button></span><strong id="pv-rate">—</strong></div>
+                    <p class="note">Both models use the same listed-share basis. Fundamental values do not use market prices as inputs.</p>
+                    <div class="pv-actions"><button class="btn btn-ghost btn-sm" data-explain="cash" type="button">Fundamental method</button><button class="btn btn-ghost btn-sm" data-explain="economics" type="button">Unit economics method</button></div>
+                </div>
+            </div>
+            <details class="drawer" id="pv-calculation-drawer">
+                <summary><span>How it’s calculated<span class="sum-sub">Value bridge, equations</span></span></summary>
+                <div class="drawer-body">
+                    <div class="tabs" role="tablist" aria-label="Calculation details"><button role="tab" id="pv-tab-bridge" aria-selected="true" aria-controls="pv-panel-bridge" type="button">Value bridge</button><button role="tab" id="pv-tab-equations" aria-selected="false" aria-controls="pv-panel-equations" type="button" tabindex="-1">Equations</button></div>
+                    <div role="tabpanel" id="pv-panel-bridge" aria-labelledby="pv-tab-bridge"><div class="contrib-tools"><p class="note">Adjustments shown in USD per share. The base is shown separately; adjustment bars share one scale. Zero markers mean no incremental effect. Together, the rows add up to the midpoint.</p><span class="section-meta">Midpoint</span></div><div class="contrib" id="pv-bridge"></div><div id="pv-sensitivities" class="pv-sensitivities"></div></div>
+                    <div role="tabpanel" id="pv-panel-equations" aria-labelledby="pv-tab-equations" hidden><div class="method-grid" id="pv-equations"></div><div class="basis-list" id="pv-derived"></div><div class="pv-actions"><button class="btn btn-ghost btn-sm" type="button" data-explain="equations">Explain variables and guardrails</button></div></div>
+                </div>
+            </details>
+            <details class="drawer" id="pv-assumptions-drawer"><summary><span>Change model assumptions<span class="sum-sub" id="pv-assumptions-status">Defaults</span></span></summary><div class="drawer-body"><p class="drawer-intro">Adjust return, growth and other model assumptions. Changes update this instrument’s fair value and contribution bridge.</p><div class="inputs-grid" id="pv-assumptions"></div><div class="drawer-actions"><button class="btn btn-ghost btn-sm" id="pv-reset-assumptions" type="button">Reset assumptions</button></div></div></details>
+            <details class="drawer" id="pv-inputs-drawer"><summary><span>What-if: edit reported inputs<span class="sum-sub" id="pv-inputs-status">Reported values</span></span></summary><div class="drawer-body"><p class="drawer-intro">Edit only the financial inputs used by these models. Reported peer comparisons remain unchanged.</p><div class="inputs-grid" id="pv-inputs"></div><div class="drawer-actions"><button class="btn btn-ghost btn-sm" id="pv-reset-inputs" type="button">Reset reported inputs</button><button class="btn btn-ghost btn-sm" id="pv-reset" type="button">Reset all changes</button></div></div></details>
+            <p id="pv-errors" class="pv-error" role="alert"></p>
+        </div>
+    </div>
+    <dialog id="pv-dialog" aria-labelledby="pv-dialog-title"><div class="dialog-head"><h3 id="pv-dialog-title"></h3><button id="pv-dialog-close" class="btn btn-ghost btn-sm" type="button">Close</button></div><div class="dialog-body" id="pv-dialog-body"></div></dialog>
+</section>

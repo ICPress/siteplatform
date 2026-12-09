@@ -4,6 +4,14 @@ namespace siteplatform.Models;
 
 public sealed class InstrumentModel
 {
+    public bool IsArchived {get;set;}
+    public bool IsDelisting {get;set;}
+    public bool IsRename {get;set;}
+    public bool IsMerger {get;set;}
+    public string? Redirect {get;set;}
+    public DateTime? ArchivedAt {get;set;}
+    public DateTime? EffectiveDate {get;set;}
+    public string? SuccessorRoute {get;set;}
     public string Id { get; set; } = "";
     public string Symbol { get; set; } = "";
     public string Exchange { get; set; } = "";
@@ -34,6 +42,7 @@ public sealed class InstrumentModel
     public string? InstrumentViewRetryAtUtc { get; set; }
     public bool HasLatestPriceLevels { get; set; }
     public bool HasFutureGex { get; set; }
+    public bool HasFundamentalModels {get; set;}
     public InstrumentPatternSummaryModel PatternPreview { get; set; } = new();
     public InstrumentPatternSummaryModel? PatternDetails { get; set; }
     public AvailablePeriodsModel AvailablePeriods { get; set; } = new();

@@ -515,3 +515,5 @@
 .financial-metrics-table td:nth-child(2) { text-align:right; font-variant-numeric:tabular-nums; }
 .financial-empty { margin:12px 0; font-size:12px; }
 @media(max-width:600px) { .financial-period-controls { grid-template-columns:auto 1fr; } }
+
+.instrument-archived-tag{display:inline-block;font-size:.7rem;padding:.15rem .4rem;border:1px solid #87939f;border-radius:.3rem;margin-left:.4rem}.instrument-archive-banner{padding:.75rem 1rem;margin-bottom:.75rem;border:1px solid #ad8b3c;border-radius:.5rem;background:#fff6df;color:#48380d}.instrument-archive-banner a{margin-left:1rem;text-decoration:underline}
